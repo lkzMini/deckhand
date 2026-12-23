@@ -25,12 +25,17 @@ class AppsActivity : ScreenActivity(R.layout.activity_apps, NavTab.APPS), Contro
     private lateinit var loadingIndicator: View
     private lateinit var appsGrid: GridView
     private lateinit var hint: View
+    private lateinit var refreshButton: View
     private var sheet: Dialog? = null
 
     override fun onScreenCreated(savedInstanceState: Bundle?) {
         loadingIndicator = findViewById(R.id.loading_indicator)
         appsGrid = findViewById(R.id.apps_grid)
         hint = findViewById(R.id.apps_hint)
+        // Always reachable: an outdated list must be reloadable even when it is not empty.
+        refreshButton = findViewById(R.id.refresh_button)
+        refreshButton.visibility = View.VISIBLE
+        refreshButton.setOnClickListener { controller.refreshApps() }
         adapter = AppsAdapter(this, deckhand.icons)
         appsGrid.adapter = adapter
         appsGrid.setOnItemClickListener { _, _, position, _ -> requestAction(adapter.getItem(position), AppAction.LAUNCH) }
@@ -69,6 +74,7 @@ class AppsActivity : ScreenActivity(R.layout.activity_apps, NavTab.APPS), Contro
 
         val loading = snapshot.loadState == AppListLoadState.LOADING
         loadingIndicator.visibility = if (loading) View.VISIBLE else View.INVISIBLE
+        refreshButton.isEnabled = !loading
         showBanner(snapshot.statusMessage, snapshot.statusIsError)
         when (snapshot.loadState) {
             AppListLoadState.LOADED -> showChip(R.string.chip_connected)

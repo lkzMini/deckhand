@@ -70,7 +70,7 @@ class ErrorMapperTest {
             """{"error":"app_not_found","message":"not found"}""",
             ErrorContext.ACTION,
         )
-        assertTrue(notFound.contains("allowlist"))
+        assertTrue(notFound.contains("reloaded"))
 
         val limitedBody = ErrorMapper.httpMessage(
             429,

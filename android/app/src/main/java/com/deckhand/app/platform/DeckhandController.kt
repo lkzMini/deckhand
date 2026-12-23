@@ -304,7 +304,7 @@ class DeckhandController(
         startLoad()
     }
 
-    private fun startLoad() {
+    private fun startLoad(keepMessage: Boolean = false) {
         val current = session ?: return
         loadState = AppListLoadState.LOADING
         val operationId = ++loadOperationId
@@ -331,8 +331,10 @@ class DeckhandController(
                             } else {
                                 apps = parsed
                                 loadState = AppListLoadState.LOADED
-                                statusMessage = null
-                                statusIsError = false
+                                if (!keepMessage) {
+                                    statusMessage = null
+                                    statusIsError = false
+                                }
                             }
                         } else {
                             loadState = AppListLoadState.FAILED
@@ -415,6 +417,8 @@ class DeckhandController(
                                 result.retryAfterHeaderSeconds,
                             )
                             statusIsError = true
+                            // The list here is out of date: read it again and keep the explanation.
+                            if (result.statusCode == 404) startLoad(keepMessage = true)
                         }
                     }
                 }
