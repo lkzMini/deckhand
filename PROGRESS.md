@@ -38,6 +38,6 @@ four-tab Android app). Talk to the user in Spanish; no subagents; keep output sh
 - User's `apps.json`: Claude, WhatsApp, Discord removed (backup `apps.json.before-cleanup.bak`).
 - Phase 3: WinUI app in `src/Deckhand.App`, control pipe, icon endpoint `GET /api/apps/{id}/icon`
   (`iconVersion` in the list). The user allows closing and reopening the Deckhand agent/window as needed.
-- Android app installed on the MotoG3 (adb 192.168.1.43:5555, pairing kept); the four tabs were checked on screen.
+- Android app installed on the MotoG3 (adb over Wi-Fi, pairing kept); the four tabs were checked on screen.
   Not tried on the device: actions, confirmations, Power, updates, send to PC, app grid with apps.
 - Known limit: a webcam source without a microphone may still be listed (hide it in the deck editor).

@@ -746,3 +746,17 @@ This command is intentionally **not** run by the build, tests, or agent.
 4. **OBS stream deck.** Done: loopback-only obs-websocket client, DPAPI-protected password entered in the tray, fixed endpoints, OBS close protection, live tile grid on Android with confirmations and keep-alive polling only while visible.
 5. **Hardware monitor.** Done: usage, temperatures and WHEA events without elevation, an optional read-only sensor service for administrator-only sensors, alerts, Android monitor screen polled only while visible.
 6. **winget and extras.** Done: selected winget upgrades with progress, power actions with a cancel window, audio and media keys, link and text sharing, stream mode, optional start with Windows, and a consistency pass over the Android screens.
+
+## Release APK
+
+From `android/`, with `JAVA_HOME` and `ANDROID_HOME` set:
+
+```powershell
+.\gradlew.bat assembleRelease
+```
+
+The APK is written to `app\build\outputs\apk\release\app-release.apk`. To sign it with your own key,
+create the keystore with `keytool -genkeypair` and put `storeFile` (relative to `android/`), `storePassword`,
+`keyAlias` and `keyPassword` in `android/keystore.properties`. Keep both files and a backup out of Git.
+Without that file the APK is signed with the local debug key. Changing the key later means uninstalling
+the app on each device and pairing it again.
