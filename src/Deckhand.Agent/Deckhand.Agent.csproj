@@ -1,0 +1,15 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>Deckhand.Agent</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Deckhand.Core\Deckhand.Core.csproj" />
+    <ProjectReference Include="..\Deckhand.Api\Deckhand.Api.csproj" />
+  </ItemGroup>
+
+</Project>

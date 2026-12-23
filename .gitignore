@@ -1,0 +1,32 @@
+# Build output
+bin/
+obj/
+artifacts/
+publish/
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+*.csproj.user
+
+# Packages and local files
+*.nupkg
+packages/
+*.pfx
+*.tmp
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini

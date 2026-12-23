@@ -1,0 +1,28 @@
+using System.Security.Cryptography.X509Certificates;
+using Deckhand.Core.Devices;
+using Deckhand.Core.Pairing;
+
+namespace Deckhand.Api;
+
+public sealed class DeckhandServerOptions
+{
+    /// <summary>
+    /// TCP port to listen on. Port 0 asks Kestrel for an ephemeral port (used by tests).
+    /// </summary>
+    public required int Port { get; init; }
+
+    public required X509Certificate2 Certificate { get; init; }
+
+    public required DeviceStore Devices { get; init; }
+
+    public required PairingService Pairing { get; init; }
+
+    public required PairingRateLimiter RateLimiter { get; init; }
+
+    public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
+
+    public string AgentName { get; init; } = "Deckhand Agent";
+
+    public string Version { get; init; } =
+        typeof(DeckhandServerOptions).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+}

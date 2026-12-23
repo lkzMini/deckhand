@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Deckhand.Agent/Deckhand.Agent.csproj" />
+    <Project Path="src/Deckhand.Api/Deckhand.Api.csproj" />
+    <Project Path="src/Deckhand.Core/Deckhand.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Deckhand.Tests/Deckhand.Tests.csproj" />
+  </Folder>
+</Solution>
