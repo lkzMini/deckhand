@@ -16,7 +16,8 @@
     the token is rejected with 401, the script refuses and asks you to re-pair.
 
 .PARAMETER Action
-    status (default), list, launch, close, force-close or forget.
+    status (default), list, launch, close, force-close, obs, monitor, pc, updates or forget.
+    obs, monitor, pc and updates only read the current state.
     launch, close and force-close take an app id as the second argument.
 
 .PARAMETER AppId
@@ -399,10 +400,10 @@ $client = $null
 try
 {
     $actionName = $Action.ToLowerInvariant()
-    $validActions = @('status', 'list', 'launch', 'close', 'force-close', 'forget')
+    $validActions = @('status', 'list', 'launch', 'close', 'force-close', 'obs', 'monitor', 'pc', 'updates', 'forget')
     if ($validActions -notcontains $actionName)
     {
-        throw "Unknown action '$Action'. Use status, list, launch, close, force-close or forget."
+        throw "Unknown action '$Action'. Use status, list, launch, close, force-close, obs, monitor, pc, updates or forget."
     }
 
     $takesAppId = @('launch', 'close', 'force-close') -contains $actionName
@@ -616,6 +617,18 @@ try
             $method = 'GET'
             $path = 'api/apps'
             $display = 'GET /api/apps'
+        }
+        { @('obs', 'monitor', 'pc') -contains $_ }
+        {
+            $method = 'GET'
+            $path = "api/$actionName"
+            $display = "GET /api/$actionName"
+        }
+        'updates'
+        {
+            $method = 'GET'
+            $path = 'api/winget'
+            $display = 'GET /api/winget'
         }
         'launch'
         {

@@ -5,19 +5,18 @@ import android.view.View
 import android.widget.Button
 import android.widget.GridView
 import android.widget.TextView
-import com.deckhand.app.core.ApiCodec
-import com.deckhand.app.core.Confirmation
 import com.deckhand.app.core.DeckCommand
 import com.deckhand.app.core.DeckTiles
 import com.deckhand.app.core.ObsConnection
 
 /** The OBS deck: a grid of live tiles. */
-class MainActivity : ScreenActivity(R.layout.activity_deck, NavTab.DECK) {
+class MainActivity : TileActivity(R.layout.activity_deck, NavTab.DECK) {
     private lateinit var adapter: TileAdapter
     private lateinit var grid: GridView
     private lateinit var emptyPanel: View
     private lateinit var emptyText: TextView
     private lateinit var emptyButton: Button
+    private lateinit var streamModeButton: Button
 
     private val obs get() = deckhand.obs
     private val onChanged: () -> Unit = { render() }
@@ -27,6 +26,8 @@ class MainActivity : ScreenActivity(R.layout.activity_deck, NavTab.DECK) {
         emptyPanel = findViewById(R.id.empty_panel)
         emptyText = findViewById(R.id.empty_text)
         emptyButton = findViewById(R.id.empty_button)
+        streamModeButton = findViewById(R.id.empty_secondary_button)
+        streamModeButton.setOnClickListener { onTileTapped(DeckTiles.KEY_STREAM_MODE) }
         adapter = TileAdapter(this)
         grid.adapter = adapter
         grid.setOnItemClickListener { _, _, position, _ -> onTileTapped(adapter.getItem(position).key) }
@@ -42,12 +43,13 @@ class MainActivity : ScreenActivity(R.layout.activity_deck, NavTab.DECK) {
         val failure = obs.failure
 
         if (studio != null) {
-            adapter.submit(DeckTiles.build(studio, obs.busyKeys, live = !obs.stale))
+            adapter.submit(DeckTiles.build(studio, deck.streamMode, obs.busyKeys, live = !obs.stale))
             grid.visibility = View.VISIBLE
             emptyPanel.visibility = View.GONE
         } else {
             grid.visibility = View.GONE
             emptyPanel.visibility = View.VISIBLE
+            streamModeButton.visibility = if (currentCommand(DeckTiles.KEY_STREAM_MODE) == null) View.GONE else View.VISIBLE
             when {
                 failure != null -> showEmpty(failure.message, R.string.action_retry) { obs.refresh() }
                 deck == null -> showEmpty(getString(R.string.deck_loading), null) {}
@@ -60,8 +62,11 @@ class MainActivity : ScreenActivity(R.layout.activity_deck, NavTab.DECK) {
         when {
             obs.message != null -> showBanner(obs.message, obs.messageIsError)
             studio != null && failure != null -> showBanner(failure.message, isError = true)
-            studio != null -> showBanner(DeckTiles.notice(studio), isError = false)
-            else -> showBanner(null, isError = false)
+            failure != null || deck == null -> showBanner(null, isError = false)
+            else -> showBanner(
+                DeckTiles.streamModeNotice(deck.streamMode) ?: studio?.let { DeckTiles.notice(it) },
+                isError = deck.streamMode.failed,
+            )
         }
         syncConfirmation()
     }
@@ -81,38 +86,13 @@ class MainActivity : ScreenActivity(R.layout.activity_deck, NavTab.DECK) {
         parsesState = false,
     )
 
-    private fun onTileTapped(key: String) {
-        val command = currentCommand(key) ?: return
-        if (command.confirmation != null) requestConfirmation(command.identity) else send(command)
-    }
-
-    /** Null when the tile no longer applies or the state on screen is not live. */
-    private fun currentCommand(key: String): DeckCommand? {
-        val studio = obs.value?.studio ?: return null
+    override fun currentCommand(key: String): DeckCommand? {
+        val deck = obs.value ?: return null
         if (obs.stale || key in obs.busyKeys) return null
-        return DeckTiles.command(studio, key)
+        return DeckTiles.command(deck, key)
     }
 
-    private fun send(command: DeckCommand) {
-        val body = if (command.confirmation != null) ApiCodec.confirmedBody() else null
-        obs.command(command.key, command.path, body)
-    }
-
-    override fun confirmationFor(key: String): Confirmation? = commandFor(key)?.confirmation
-
-    override fun onConfirmed(key: String) {
-        commandFor(key)?.let { send(it) }
-    }
-
-    /**
-     * Pending confirmations carry the action as well as the tile: "stop stream" must never turn into
-     * "start stream" because the state changed while the dialog was open.
-     */
-    private fun commandFor(identity: String): DeckCommand? =
-        currentCommand(identity.substringBefore('|'))?.takeIf { it.identity == identity }
-
-    private val DeckCommand.identity: String
-        get() = "$key|$path"
+    override fun send(command: DeckCommand, body: String?) = obs.command(command.key, command.path, body)
 
     companion object {
         private const val KEY_LAUNCH = "launch"

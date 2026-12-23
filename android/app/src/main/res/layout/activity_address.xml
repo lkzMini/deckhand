@@ -11,9 +11,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingLeft="@dimen/screen_padding"
+        android:paddingLeft="@dimen/form_padding"
         android:paddingTop="24dp"
-        android:paddingRight="@dimen/screen_padding"
+        android:paddingRight="@dimen/form_padding"
         android:paddingBottom="24dp">
 
         <TextView

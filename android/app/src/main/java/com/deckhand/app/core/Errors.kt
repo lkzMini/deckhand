@@ -77,8 +77,38 @@ object ErrorMapper {
         "obs_input_not_found" to "That audio input is no longer in OBS.",
         "obs_not_recording" to "OBS is not recording.",
         "obs_request_failed" to "OBS refused the request. Check OBS on the PC.",
+        "stream_mode_not_configured" to "Set up stream mode on the PC first: Deckhand tray, Stream mode.",
+        "stream_mode_no_obs" to "OBS is not in the PC's allowlist, so stream mode cannot start it.",
+        "launch_failed" to "The PC could not launch that app.",
+        "power_action_pending" to "Another power action is already pending.",
+        "power_failed" to "Windows refused it.",
+        "upgrade_running" to "An app update is still running on the PC. Wait until it finishes.",
+        "nothing_to_cancel" to "There is nothing left to cancel.",
+        "audio_device_missing" to "The PC has no such audio device.",
+        "audio_failed" to "Windows could not change the audio.",
+        "invalid_link" to "Only complete http and https links can be opened.",
+        "invalid_text" to "The text is empty or too long.",
+        "share_failed" to "Windows could not complete it. Try again.",
+        "winget_busy" to "The PC is already working on updates.",
+        "winget_selection_invalid" to "The list of updates changed. Check for updates again.",
+        "confirm_all_required" to "Updating everything needs a second confirmation.",
+        "winget_unavailable" to "winget could not be started on the PC.",
+        "winget_failed" to "winget could not list the updates.",
+        "obs_running" to "Close OBS first.",
+        "app_in_use" to "The app is in use. Close it on the PC and try again.",
+        "installer_busy" to "Another installation is running on the PC.",
+        "restart_first" to "Restart the PC and try again.",
+        "disk_full" to "The PC has no free space.",
+        "declined_on_pc" to "It was cancelled on the PC.",
+        "download_failed" to "The download failed.",
+        "hash_mismatch" to "The download did not match its published hash, so it was not installed.",
+        "not_applicable" to "winget found no matching update for this app.",
+        "install_failed" to "The installer failed or was cancelled on the PC.",
         "obs_result_unknown" to "The connection to OBS was lost. Check its state before trying again.",
     )
+
+    /** Text for an error code inside a state response, such as one failed update out of several. */
+    fun codeMessage(code: String?): String = commandMessages[code] ?: "The PC could not complete it."
 
     fun networkMessage(kind: NetworkFailureKind, address: ServerAddress): String = when (kind) {
         NetworkFailureKind.UNKNOWN_HOST ->
@@ -131,8 +161,6 @@ object ErrorMapper {
                     "Too many attempts. Wait a minute and try again."
                 }
             }
-            statusCode == 500 && code == "launch_failed" ->
-                "The PC could not launch that app."
             statusCode == 500 && code == "close_failed" ->
                 "The PC could not close that app."
             statusCode == 500 && code == "force_close_failed" ->

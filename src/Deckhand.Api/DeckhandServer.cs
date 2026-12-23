@@ -38,6 +38,11 @@ public sealed class DeckhandServer : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(options.Apps);
         ArgumentNullException.ThrowIfNull(options.Obs);
         ArgumentNullException.ThrowIfNull(options.Monitor);
+        ArgumentNullException.ThrowIfNull(options.Power);
+        ArgumentNullException.ThrowIfNull(options.Audio);
+        ArgumentNullException.ThrowIfNull(options.Share);
+        ArgumentNullException.ThrowIfNull(options.Winget);
+        ArgumentNullException.ThrowIfNull(options.StreamMode);
 
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
         {
@@ -89,6 +94,10 @@ public sealed class DeckhandServer : IAsyncDisposable
         ObsEndpoints.Map(app.MapGroup("/api/obs").RequireAuthorization());
 
         MonitorEndpoints.Map(app.MapGroup("/api/monitor").RequireAuthorization());
+
+        PcEndpoints.Map(app.MapGroup("/api").RequireAuthorization());
+
+        WingetEndpoints.Map(app.MapGroup("/api/winget").RequireAuthorization());
 
         return new DeckhandServer(app);
     }

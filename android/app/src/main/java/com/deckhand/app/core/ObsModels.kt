@@ -1,5 +1,7 @@
 package com.deckhand.app.core
 
+import org.json.JSONObject
+
 enum class ObsConnection(val wireName: String) {
     CONNECTED("connected"),
     NOT_RUNNING("notRunning"),
@@ -24,17 +26,36 @@ data class ObsStudio(
     val currentSceneId: String?,
     val scenes: List<ObsScene>,
     val inputs: List<ObsInput>,
-)
+) {
+    val onAir: Boolean
+        get() = streaming || reconnecting || recording
+}
+
+enum class StepStatus(val wireName: String) {
+    PENDING("pending"),
+    RUNNING("running"),
+    DONE("done"),
+    FAILED("failed"),
+}
+
+data class StreamModeStep(val name: String, val status: StepStatus, val errorCode: String?)
+
+/** Set up on the PC. Steps are those of the current or a very recent run. */
+data class StreamMode(val configured: Boolean, val running: Boolean, val steps: List<StreamModeStep>) {
+    val failed: Boolean
+        get() = !running && steps.any { it.status == StepStatus.FAILED }
+}
 
 /** [studio] is present exactly when [connection] is CONNECTED. */
-data class ObsDeck(val connection: ObsConnection, val studio: ObsStudio?)
+data class ObsDeck(val connection: ObsConnection, val studio: ObsStudio?, val streamMode: StreamMode)
 
 object ObsCodec {
     fun parse(body: String): ObsDeck? {
         val root = Json.parseObjectOrNull(body) ?: return null
         val name = root.requiredNonBlankString("connection") ?: return null
         val connection = enumValues<ObsConnection>().firstOrNull { it.wireName == name } ?: return null
-        if (connection != ObsConnection.CONNECTED) return ObsDeck(connection, null)
+        val streamMode = parseStreamMode(root.optJSONObject("streamMode") ?: return null) ?: return null
+        if (connection != ObsConnection.CONNECTED) return ObsDeck(connection, null, streamMode)
 
         val stream = root.optJSONObject("stream") ?: return null
         val record = root.optJSONObject("record") ?: return null
@@ -66,11 +87,49 @@ object ObsCodec {
                 scenes = scenes,
                 inputs = inputs,
             ),
+            streamMode,
+        )
+    }
+
+    private fun parseStreamMode(item: JSONObject): StreamMode? {
+        val steps = item.requiredList("steps") { step ->
+            val status = step.requiredNonBlankString("status")
+            StreamModeStep(
+                step.requiredNonBlankString("name") ?: return@requiredList null,
+                enumValues<StepStatus>().firstOrNull { it.wireName == status } ?: return@requiredList null,
+                step.optionalString("error"),
+            )
+        } ?: return null
+        return StreamMode(
+            item.requiredBoolean("configured") ?: return null,
+            item.requiredBoolean("running") ?: return null,
+            steps,
         )
     }
 }
 
-enum class TileIcon { STREAM, RECORD, PAUSE, RESUME, MICROPHONE, MICROPHONE_OFF, SCENE }
+enum class TileIcon {
+    STREAM,
+    RECORD,
+    PAUSE,
+    RESUME,
+    STREAM_MODE,
+    MICROPHONE,
+    MICROPHONE_OFF,
+    SCENE,
+    VOLUME,
+    VOLUME_OFF,
+    PLAY_PAUSE,
+    PREVIOUS,
+    NEXT,
+    STOP,
+    SEND,
+    UPDATES,
+    LOCK,
+    SLEEP,
+    RESTART,
+    POWER,
+}
 
 /** NORMAL is available but off, ACTIVE is selected, LIVE is on air, WARNING needs attention. */
 enum class TileTone { NORMAL, ACTIVE, LIVE, WARNING }
@@ -95,12 +154,18 @@ object DeckTiles {
     const val KEY_STREAM = "stream"
     const val KEY_RECORD = "record"
     const val KEY_PAUSE = "pause"
+    const val KEY_STREAM_MODE = "streamMode"
     private const val SCENE_PREFIX = "scene:"
     private const val INPUT_PREFIX = "input:"
 
     /** Tiles are disabled while the state is not live, so a tap never acts on outdated information. */
-    fun build(studio: ObsStudio, busyKeys: Set<String>, live: Boolean): List<DeckTile> {
-        val tiles = ArrayList<DeckTile>(3 + studio.scenes.size + studio.inputs.size)
+    fun build(
+        studio: ObsStudio,
+        streamMode: StreamMode,
+        busyKeys: Set<String>,
+        live: Boolean,
+    ): List<DeckTile> {
+        val tiles = ArrayList<DeckTile>(4 + studio.scenes.size + studio.inputs.size)
         fun add(key: String, icon: TileIcon, title: String, status: String, tone: TileTone, enabled: Boolean = true) {
             val busy = key in busyKeys
             tiles.add(DeckTile(key, icon, title, status, tone, enabled && live && !busy, busy))
@@ -126,6 +191,15 @@ object DeckTiles {
             val status = if (studio.recording) "Recording" else "Not recording"
             add(KEY_PAUSE, TileIcon.PAUSE, "Pause", status, TileTone.NORMAL, enabled = studio.recording)
         }
+        if (streamMode.configured) {
+            when {
+                streamMode.running ->
+                    add(KEY_STREAM_MODE, TileIcon.STREAM_MODE, "Stream mode", "Preparing…", TileTone.ACTIVE, enabled = false)
+                studio.onAir ->
+                    add(KEY_STREAM_MODE, TileIcon.STREAM_MODE, "Stream mode", "OBS is busy", TileTone.NORMAL, enabled = false)
+                else -> add(KEY_STREAM_MODE, TileIcon.STREAM_MODE, "Stream mode", "Prepare the PC", TileTone.NORMAL)
+            }
+        }
         for (input in studio.inputs) {
             val icon = if (input.muted) TileIcon.MICROPHONE_OFF else TileIcon.MICROPHONE
             val tone = if (input.muted) TileTone.WARNING else TileTone.NORMAL
@@ -140,7 +214,16 @@ object DeckTiles {
     }
 
     /** Null when the tile no longer applies, for example after the recording was stopped on the PC. */
-    fun command(studio: ObsStudio, key: String): DeckCommand? = when {
+    fun command(deck: ObsDeck, key: String): DeckCommand? {
+        if (key == KEY_STREAM_MODE) {
+            val possible = deck.streamMode.configured && !deck.streamMode.running && deck.studio?.onAir != true
+            // It only prepares the PC and never starts the stream, so it needs no confirmation.
+            return if (possible) DeckCommand(key, "/api/obs/stream-mode/start", null) else null
+        }
+        return deck.studio?.let { command(it, key) }
+    }
+
+    private fun command(studio: ObsStudio, key: String): DeckCommand? = when {
         key == KEY_STREAM && (studio.streaming || studio.reconnecting) -> DeckCommand(
             key,
             "/api/obs/stream/stop",
@@ -179,6 +262,17 @@ object DeckTiles {
         studio.replayBufferActive -> "Replay buffer is active in OBS."
         studio.virtualCameraActive -> "Virtual camera is active in OBS."
         else -> null
+    }
+
+    /** Progress of stream mode, or what went wrong in a run that just ended. */
+    fun streamModeNotice(streamMode: StreamMode): String? {
+        if (streamMode.running) {
+            val step = streamMode.steps.firstOrNull { it.status == StepStatus.RUNNING } ?: return "Preparing the PC…"
+            return "Preparing the PC: ${step.name}…"
+        }
+        val failures = streamMode.steps.filter { it.status == StepStatus.FAILED }
+        if (failures.isEmpty()) return null
+        return failures.joinToString("\n") { "${it.name}: ${ErrorMapper.codeMessage(it.errorCode)}" }
     }
 
     fun connectionMessage(connection: ObsConnection): String = when (connection) {

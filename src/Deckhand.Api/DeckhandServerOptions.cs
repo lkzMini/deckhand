@@ -1,9 +1,14 @@
 using System.Security.Cryptography.X509Certificates;
 using Deckhand.Core.Apps;
+using Deckhand.Core.Audio;
 using Deckhand.Core.Devices;
 using Deckhand.Core.Monitoring;
 using Deckhand.Core.Obs;
 using Deckhand.Core.Pairing;
+using Deckhand.Core.Power;
+using Deckhand.Core.Share;
+using Deckhand.Core.StreamMode;
+using Deckhand.Core.Winget;
 
 namespace Deckhand.Api;
 
@@ -27,6 +32,16 @@ public sealed class DeckhandServerOptions
     public required ObsService Obs { get; init; }
 
     public required MonitorService Monitor { get; init; }
+
+    public required PowerService Power { get; init; }
+
+    public required IAudioRuntime Audio { get; init; }
+
+    public required ShareService Share { get; init; }
+
+    public required WingetService Winget { get; init; }
+
+    public required StreamModeService StreamMode { get; init; }
 
     public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
 

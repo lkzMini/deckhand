@@ -3,11 +3,16 @@ using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
 using Deckhand.Api;
 using Deckhand.Core.Apps;
+using Deckhand.Core.Audio;
 using Deckhand.Core.Certificates;
 using Deckhand.Core.Devices;
 using Deckhand.Core.Monitoring;
 using Deckhand.Core.Obs;
 using Deckhand.Core.Pairing;
+using Deckhand.Core.Power;
+using Deckhand.Core.Share;
+using Deckhand.Core.StreamMode;
+using Deckhand.Core.Winget;
 
 namespace Deckhand.Tests;
 
@@ -329,6 +334,115 @@ internal sealed class FakeSensorServiceClient : ISensorServiceClient
     public Task<SensorServiceSnapshot?> ReadAsync(CancellationToken cancellationToken) => Task.FromResult(Snapshot);
 }
 
+internal sealed class FakePowerRuntime : IPowerRuntime
+{
+    public List<PowerAction> Executed { get; } = [];
+
+    public Exception? Failure { get; set; }
+
+    public void Execute(PowerAction action)
+    {
+        if (Failure is not null)
+        {
+            throw Failure;
+        }
+
+        Executed.Add(action);
+    }
+}
+
+/// <summary>A delay that ends only when the test says so.</summary>
+internal sealed class ManualDelay
+{
+    private readonly TaskCompletionSource _elapsed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public TimeSpan Requested { get; private set; }
+
+    public Task WaitAsync(TimeSpan delay, CancellationToken cancellationToken)
+    {
+        Requested = delay;
+        return _elapsed.Task.WaitAsync(cancellationToken);
+    }
+
+    public void Elapse() => _elapsed.TrySetResult();
+}
+
+internal sealed class FakeAudioRuntime : IAudioRuntime
+{
+    public AudioState State { get; set; } = new(new OutputVolume(50, false), false);
+
+    public Exception? Failure { get; set; }
+
+    public List<MediaKey> Keys { get; } = [];
+
+    public AudioState GetState() => Failure is null ? State : throw Failure;
+
+    public void SetVolume(int percent) => State = State with { Output = Output() with { Percent = percent } };
+
+    public void SetOutputMuted(bool muted) => State = State with { Output = Output() with { Muted = muted } };
+
+    public void SetMicrophoneMuted(bool muted) => State = State.MicrophoneMuted is null
+        ? throw new AudioDeviceMissingException()
+        : State with { MicrophoneMuted = muted };
+
+    public void PressMediaKey(MediaKey key) => Keys.Add(key);
+
+    private OutputVolume Output() => State.Output ?? throw new AudioDeviceMissingException();
+}
+
+internal sealed class FakeShareRuntime : IShareRuntime
+{
+    public List<Uri> Links { get; } = [];
+
+    public string? Clipboard { get; private set; }
+
+    public Exception? Failure { get; set; }
+
+    public void OpenInBrowser(Uri link)
+    {
+        if (Failure is not null)
+        {
+            throw Failure;
+        }
+
+        Links.Add(link);
+    }
+
+    public void SetClipboardText(string text) => Clipboard = text;
+}
+
+/// <summary>Never starts winget. Upgrades wait for <see cref="Release"/> when <see cref="Hold"/> is set.</summary>
+internal sealed class FakeWingetRunner : IWingetRunner
+{
+    private readonly SemaphoreSlim _release = new(0);
+
+    public string ListOutput { get; set; } = string.Empty;
+
+    public Dictionary<string, int> ExitCodes { get; } = [];
+
+    public bool Hold { get; set; }
+
+    public System.Collections.Concurrent.ConcurrentQueue<IReadOnlyList<string>> Calls { get; } = new();
+
+    public async Task<WingetRunResult> RunAsync(IReadOnlyList<string> arguments)
+    {
+        Calls.Enqueue(arguments);
+        if (arguments[1] != "--id")
+        {
+            return new WingetRunResult(0, ListOutput);
+        }
+
+        if (Hold)
+        {
+            await _release.WaitAsync();
+        }
+
+        return new WingetRunResult(ExitCodes.GetValueOrDefault(arguments[2]), string.Empty);
+    }
+
+    public void Release() => _release.Release();
+}
+
 /// <summary>
 /// Hosts the real Kestrel server over HTTPS on a loopback ephemeral port for API integration tests.
 /// </summary>
@@ -357,6 +471,16 @@ internal sealed class ApiTestHost : IAsyncDisposable
         ObsPort = obsPort ?? GetFreeTcpPort();
         Obs = new ObsService(ObsSettings, ObsProcess, Time, ObsPort);
 
+        Winget = new WingetService(WingetRunner, _ => Task.FromResult(ObsActivity), Time);
+        Power = new PowerService(
+            PowerRuntime,
+            _ => Task.FromResult(ObsActivity),
+            () => Winget.GetState().Phase == WingetPhase.Upgrading,
+            Time,
+            PowerDelay.WaitAsync);
+        StreamModeStore = new StreamModeStore(Path.Combine(TempDirectory.Path, "streammode.json"));
+        StreamMode = new StreamModeService(StreamModeStore, AppManager, Obs, Time, static (_, _) => Task.CompletedTask);
+
         var port = GetFreeTcpPort();
         Server = DeckhandServer.Create(new DeckhandServerOptions
         {
@@ -368,6 +492,11 @@ internal sealed class ApiTestHost : IAsyncDisposable
             Apps = AppManager,
             Obs = Obs,
             Monitor = new MonitorService(Sampler, Gpu, Whea, Sensors, Time, static (_, _) => Task.CompletedTask),
+            Power = Power,
+            Audio = Audio,
+            Share = new ShareService(ShareRuntime),
+            Winget = Winget,
+            StreamMode = StreamMode,
             TimeProvider = Time,
             AgentName = "Deckhand Agent",
             Version = "0.1.0-test",
@@ -402,6 +531,24 @@ internal sealed class ApiTestHost : IAsyncDisposable
     public FakeWheaEventReader Whea { get; } = new();
 
     public FakeSensorServiceClient Sensors { get; } = new();
+
+    public FakePowerRuntime PowerRuntime { get; } = new();
+
+    public ManualDelay PowerDelay { get; } = new();
+
+    public PowerService Power { get; }
+
+    public FakeAudioRuntime Audio { get; } = new();
+
+    public FakeShareRuntime ShareRuntime { get; } = new();
+
+    public FakeWingetRunner WingetRunner { get; } = new();
+
+    public WingetService Winget { get; }
+
+    public StreamModeStore StreamModeStore { get; }
+
+    public StreamModeService StreamMode { get; }
 
     public ObsSettingsStore ObsSettings { get; }
 

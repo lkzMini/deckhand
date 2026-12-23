@@ -32,10 +32,11 @@ public sealed record ConfirmRequest(bool Confirm);
 
 /// <summary>
 /// <c>Connection</c> is connected, notRunning, passwordRequired, authenticationFailed or unavailable.
-/// The remaining fields are present only when connected.
+/// The fields after <c>StreamMode</c> are present only when connected.
 /// </summary>
 public sealed record ObsResponse(
     string Connection,
+    StreamModeResponse StreamMode,
     ObsStreamResponse? Stream = null,
     ObsRecordResponse? Record = null,
     bool? ReplayBufferActive = null,
@@ -43,6 +44,11 @@ public sealed record ObsResponse(
     string? CurrentSceneId = null,
     IReadOnlyList<ObsSceneResponse>? Scenes = null,
     IReadOnlyList<ObsInputResponse>? Inputs = null);
+
+/// <summary>Step status is pending, running, done or failed.</summary>
+public sealed record StreamModeResponse(bool Configured, bool Running, IReadOnlyList<StreamModeStepResponse> Steps);
+
+public sealed record StreamModeStepResponse(string Name, string Status, string? Error);
 
 public sealed record ObsStreamResponse(bool Active, bool Reconnecting, long DurationMs);
 
@@ -91,3 +97,49 @@ public sealed record WheaResponse(
     IReadOnlyList<WheaEventResponse> Events);
 
 public sealed record WheaEventResponse(DateTimeOffset TimeUtc, int EventId, string Severity, string Description);
+
+public sealed record PcResponse(PowerResponse Power, AudioResponse Audio);
+
+/// <summary>Actions are lock, sleep, restart and shutdown.</summary>
+public sealed record PowerResponse(PendingPowerResponse? Pending, PowerFailureResponse? LastFailure);
+
+public sealed record PendingPowerResponse(string Action, int SecondsRemaining);
+
+public sealed record PowerFailureResponse(string Action, string Error);
+
+/// <summary>A part is omitted when the PC has no such default device.</summary>
+public sealed record AudioResponse(OutputVolumeResponse? Output, MicrophoneResponse? Microphone);
+
+public sealed record OutputVolumeResponse(int Percent, bool Muted);
+
+public sealed record MicrophoneResponse(bool Muted);
+
+public sealed record VolumeRequest(int? Percent);
+
+public sealed record ShareLinkRequest(string? Url);
+
+public sealed record ShareTextRequest(string? Text);
+
+public sealed record ShareResponse(string Outcome);
+
+/// <summary>
+/// Phase is idle, scanning or upgrading. Item status is available, queued, upgrading, done,
+/// restartRequired, failed or cancelled.
+/// </summary>
+public sealed record WingetResponse(
+    string Phase,
+    DateTimeOffset? ScannedAtUtc,
+    string? ScanError,
+    bool Cancelling,
+    IReadOnlyList<WingetItemResponse> Items);
+
+public sealed record WingetItemResponse(
+    string Id,
+    string Name,
+    string InstalledVersion,
+    string AvailableVersion,
+    string Status,
+    string? Error);
+
+/// <summary>Ids must come from the last list. Selecting everything also needs <c>ConfirmAll</c>.</summary>
+public sealed record WingetUpgradeRequest(IReadOnlyList<string>? Ids, bool Confirm, bool ConfirmAll);

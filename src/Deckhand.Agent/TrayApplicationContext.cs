@@ -1,9 +1,13 @@
 using System.Runtime.InteropServices;
 using System.Security.Cryptography.X509Certificates;
 using System.Windows.Forms;
+using Deckhand.Core.Apps;
 using Deckhand.Core.Devices;
 using Deckhand.Core.Obs;
 using Deckhand.Core.Pairing;
+using Deckhand.Core.Power;
+using Deckhand.Core.StreamMode;
+using PowerState = Deckhand.Core.Power.PowerState;
 
 namespace Deckhand.Agent;
 
@@ -18,6 +22,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly PairingService _pairing;
     private readonly ObsSettingsStore _obsSettings;
     private readonly ObsService _obs;
+    private readonly AppManager _apps;
+    private readonly StreamModeStore _streamMode;
+    private readonly PowerService _power;
+    private readonly ToolStripMenuItem _cancelPowerItem;
+    private readonly ToolStripMenuItem _startupItem;
 
     public TrayApplicationContext(
         int port,
@@ -25,7 +34,10 @@ internal sealed class TrayApplicationContext : ApplicationContext
         DeviceStore devices,
         PairingService pairing,
         ObsSettingsStore obsSettings,
-        ObsService obs)
+        ObsService obs,
+        AppManager apps,
+        StreamModeStore streamMode,
+        PowerService power)
     {
         _port = port;
         _certificate = certificate;
@@ -33,6 +45,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _pairing = pairing;
         _obsSettings = obsSettings;
         _obs = obs;
+        _apps = apps;
+        _streamMode = streamMode;
+        _power = power;
 
         _menu = new ContextMenuStrip();
         var header = new ToolStripMenuItem($"Deckhand - listening on port {port}")
@@ -40,11 +55,17 @@ internal sealed class TrayApplicationContext : ApplicationContext
             Enabled = false,
         };
         _menu.Items.Add(header);
+        _cancelPowerItem = new ToolStripMenuItem(string.Empty, null, (_, _) => _power.Cancel()) { Visible = false };
+        _menu.Items.Add(_cancelPowerItem);
         _menu.Items.Add(new ToolStripSeparator());
         _menu.Items.Add(new ToolStripMenuItem("Pair a device...", null, (_, _) => ShowPairingDialog()));
         _menu.Items.Add(new ToolStripMenuItem("Devices...", null, (_, _) => ShowDevicesDialog()));
         _menu.Items.Add(new ToolStripMenuItem("OBS connection...", null, (_, _) => ShowObsDialog()));
+        _menu.Items.Add(new ToolStripMenuItem("Stream mode...", null, (_, _) => ShowStreamModeDialog()));
         _menu.Items.Add(new ToolStripSeparator());
+        _startupItem = new ToolStripMenuItem("Start with Windows", null, (_, _) => ToggleStartup());
+        _menu.Items.Add(_startupItem);
+        _menu.Opening += (_, _) => _startupItem.Checked = StartupRegistration.IsEnabled();
         _menu.Items.Add(new ToolStripMenuItem("Exit", null, (_, _) => ExitApplication()));
 
         _icon = IconFactory.CreateTrayIcon();
@@ -56,6 +77,10 @@ internal sealed class TrayApplicationContext : ApplicationContext
             Visible = true,
         };
         _notifyIcon.DoubleClick += (_, _) => ShowPairingDialog();
+
+        // Power changes arrive on background threads; the handle lets them reach this one.
+        _ = _menu.Handle;
+        _power.Changed += OnPowerChanged;
     }
 
     private void ShowPairingDialog()
@@ -76,6 +101,63 @@ internal sealed class TrayApplicationContext : ApplicationContext
         dialog.ShowDialog();
     }
 
+    private void ShowStreamModeDialog()
+    {
+        using var dialog = new StreamModeDialog(_streamMode, _apps, _obs);
+        dialog.ShowDialog();
+    }
+
+    private void ToggleStartup()
+    {
+        try
+        {
+            StartupRegistration.SetEnabled(!StartupRegistration.IsEnabled());
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            MessageBox.Show(
+                "Windows did not allow changing the startup setting.",
+                "Deckhand",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning);
+        }
+    }
+
+    private void OnPowerChanged(PowerState state)
+    {
+        try
+        {
+            _menu.BeginInvoke(() => ShowPowerState(state));
+        }
+        catch (InvalidOperationException)
+        {
+            // The tray is closing.
+        }
+    }
+
+    private void ShowPowerState(PowerState state)
+    {
+        var name = state.Pending?.Action switch
+        {
+            PowerAction.Restart => "restart",
+            PowerAction.ShutDown => "shutdown",
+            _ => null,
+        };
+        _cancelPowerItem.Visible = name is not null;
+        if (name is null)
+        {
+            return;
+        }
+
+        _cancelPowerItem.Text = $"Cancel {name}";
+        _notifyIcon.ShowBalloonTip(
+            10_000,
+            "Deckhand",
+            $"A phone asked for a {name}. It starts in {PowerService.CancelWindow.TotalSeconds:0} seconds. "
+                + "To stop it, right-click the Deckhand icon and choose Cancel.",
+            ToolTipIcon.Warning);
+    }
+
     private void ExitApplication()
     {
         _notifyIcon.Visible = false;
@@ -86,6 +168,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     {
         if (disposing)
         {
+            _power.Changed -= OnPowerChanged;
             _notifyIcon.Visible = false;
             _notifyIcon.Dispose();
             _icon.Dispose();

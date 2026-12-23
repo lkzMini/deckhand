@@ -8,6 +8,10 @@ using Deckhand.Core.Monitoring;
 using Deckhand.Core.Network;
 using Deckhand.Core.Obs;
 using Deckhand.Core.Pairing;
+using Deckhand.Core.Power;
+using Deckhand.Core.Share;
+using Deckhand.Core.StreamMode;
+using Deckhand.Core.Winget;
 
 namespace Deckhand.Agent;
 
@@ -83,6 +87,14 @@ internal static class Program
             new SensorPipeClient(),
             timeProvider);
 
+        var winget = new WingetService(new WindowsWingetRunner(), obs.GetActivityAsync, timeProvider);
+        var power = new PowerService(
+            new WindowsPowerRuntime(),
+            obs.GetActivityAsync,
+            () => winget.GetState().Phase == WingetPhase.Upgrading,
+            timeProvider);
+        var streamModeStore = new StreamModeStore(paths.StreamModeFile);
+
         var server = DeckhandServer.Create(new DeckhandServerOptions
         {
             Port = settings.Port,
@@ -93,6 +105,11 @@ internal static class Program
             Apps = apps,
             Obs = obs,
             Monitor = monitor,
+            Power = power,
+            Audio = new WindowsAudioRuntime(),
+            Share = new ShareService(new WindowsShareRuntime()),
+            Winget = winget,
+            StreamMode = new StreamModeService(streamModeStore, apps, obs, timeProvider),
             TimeProvider = timeProvider,
         });
 
@@ -108,11 +125,22 @@ internal static class Program
                     MessageBoxIcon.Information);
             }
 
-            using var tray = new TrayApplicationContext(settings.Port, certificate, devices, pairing, obsSettings, obs);
+            using var tray = new TrayApplicationContext(
+                settings.Port,
+                certificate,
+                devices,
+                pairing,
+                obsSettings,
+                obs,
+                apps,
+                streamModeStore,
+                power);
             Application.Run(tray);
         }
         finally
         {
+            // Exiting the agent also calls off a pending restart or shutdown.
+            power.Cancel();
             server.StopAsync(TimeSpan.FromSeconds(3)).GetAwaiter().GetResult();
             server.DisposeAsync().AsTask().GetAwaiter().GetResult();
             obs.DisposeAsync().AsTask().GetAwaiter().GetResult();

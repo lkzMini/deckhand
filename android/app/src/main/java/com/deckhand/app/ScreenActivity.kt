@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
+import android.widget.Button
 import android.widget.TextView
 import com.deckhand.app.core.AlertLevel
 import com.deckhand.app.core.Confirmation
@@ -14,16 +15,19 @@ import com.deckhand.app.platform.DeckhandController
 enum class NavTab(val buttonId: Int, val titleResource: Int, val activity: Class<out Activity>) {
     DECK(R.id.nav_deck, R.string.nav_deck, MainActivity::class.java),
     APPS(R.id.nav_apps, R.string.nav_apps, AppsActivity::class.java),
+    PC(R.id.nav_pc, R.string.nav_pc, PcActivity::class.java),
     MONITOR(R.id.nav_monitor, R.string.nav_monitor, MonitorActivity::class.java),
 }
 
 /**
  * Shared behavior of the main screens: header, navigation bar, status banner, and one confirmation
- * dialog that survives rotation. The deck is the root; every other screen sits directly on top of it.
+ * dialog that survives rotation. The deck is the root; every other tab sits directly on top of it.
+ * With a [subTitle] the screen is a detail of its tab: no navigation bar, and a Back button instead.
  */
 abstract class ScreenActivity(
     private val layoutResource: Int,
     private val tab: NavTab,
+    private val subTitle: Int? = null,
 ) : Activity() {
     protected lateinit var deckhand: DeckhandApplication
         private set
@@ -57,17 +61,23 @@ abstract class ScreenActivity(
 
         setContentView(layoutResource)
         UiUtils.applyEdgeToEdge(this, findViewById(R.id.root))
-        findViewById<TextView>(R.id.screen_title).setText(tab.titleResource)
-        findViewById<View>(R.id.connection_button).setOnClickListener {
-            startActivity(Intent(this, AddressActivity::class.java))
+        findViewById<TextView>(R.id.screen_title).setText(subTitle ?: tab.titleResource)
+        val headerButton = findViewById<Button>(R.id.connection_button)
+        if (subTitle != null) headerButton.setText(R.string.action_back)
+        headerButton.setOnClickListener {
+            if (subTitle != null) finish() else startActivity(Intent(this, AddressActivity::class.java))
         }
         statusText = findViewById(R.id.status_text)
+        if (subTitle == null) setUpNavigation()
+        onScreenCreated(savedInstanceState)
+    }
+
+    private fun setUpNavigation() {
         for (target in NavTab.entries) {
             val button = findViewById<View>(target.buttonId)
             button.isSelected = target == tab
             button.setOnClickListener { navigateTo(target) }
         }
-        onScreenCreated(savedInstanceState)
     }
 
     override fun onStart() {
@@ -100,6 +110,7 @@ abstract class ScreenActivity(
 
     /** Marks the Monitor tab if the last reading had an alert. It does not poll from other screens. */
     protected fun updateMonitorAlert() {
+        if (subTitle != null) return
         val state = deckhand.monitor.value
         val alerting = state != null && state.alertLevel != AlertLevel.NORMAL
         val button = findViewById<TextView>(R.id.nav_monitor)

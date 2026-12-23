@@ -19,47 +19,7 @@
         android:layout_marginTop="10dp"
         android:layout_weight="1">
 
-        <GridView
-            android:id="@+id/tile_grid"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clipToPadding="false"
-            android:columnWidth="@dimen/tile_column_width"
-            android:horizontalSpacing="@dimen/tile_spacing"
-            android:listSelector="@drawable/bg_tile_selector"
-            android:drawSelectorOnTop="true"
-            android:numColumns="auto_fit"
-            android:paddingBottom="8dp"
-            android:scrollbarStyle="outsideOverlay"
-            android:stretchMode="columnWidth"
-            android:verticalSpacing="@dimen/tile_spacing"
-            android:visibility="gone" />
-
-        <LinearLayout
-            android:id="@+id/empty_panel"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:padding="16dp">
-
-            <TextView
-                android:id="@+id/empty_text"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:lineSpacingMultiplier="1.15"
-                android:maxWidth="420dp"
-                android:textColor="@color/text_secondary"
-                android:textSize="@dimen/body_size" />
-
-            <Button
-                android:id="@+id/empty_button"
-                style="@style/DeckhandButton.Primary"
-                android:layout_marginTop="16dp"
-                android:minWidth="160dp"
-                android:visibility="gone" />
-        </LinearLayout>
+        <include layout="@layout/view_tiles" />
     </FrameLayout>
 
     <include layout="@layout/view_nav" />

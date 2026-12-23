@@ -5,7 +5,7 @@ Deckhand is a personal remote control for a Windows 11 PC, used only on a home L
 - **PC agent:** C# on .NET 10 (LTS), a lightweight Windows Forms tray app running as a normal user. No Electron, no web UI, no cloud services, no elevation.
 - **Android client (`android/`):** native Kotlin app with XML views, `minSdk 25`, designed to run well on a 1 GB RAM phone.
 
-**Current status:** milestones 1 to 5 are complete: agent skeleton, HTTPS API and device pairing; launch and close allowlisted apps; native Android app; OBS stream deck; hardware monitor.
+**Current status:** all six milestones are complete: agent skeleton, HTTPS API and device pairing; launch and close allowlisted apps; native Android app; OBS stream deck; hardware monitor; app updates, power, audio, sharing and stream mode.
 
 ## Requirements
 
@@ -64,7 +64,7 @@ The primary test device is the 1 GB RAM Moto G (Android 7.1 / API 25). An API 35
 
 | Path | Purpose |
 | --- | --- |
-| `src/Deckhand.Core` | Pairing, device tokens, certificate handling, settings, app allowlist/config, launch/close orchestration, the OBS client and hardware monitoring. No UI or HTTP dependencies. |
+| `src/Deckhand.Core` | Pairing, device tokens, certificate handling, settings, app allowlist/config, launch/close orchestration, the OBS client, hardware monitoring, winget, power, sharing and stream mode. No UI or HTTP dependencies. |
 | `src/Deckhand.Api` | ASP.NET Core Minimal API host: HTTPS, pairing endpoint, app endpoints, bearer authentication, status endpoint. |
 | `src/Deckhand.Agent` | WinForms tray app: composition root, pairing dialog, devices/revocation dialog, Windows app runtime, OBS detection and hardware readings that need no elevation. |
 | `src/Deckhand.SensorService` | Optional, separate elevated Windows service that only publishes temperatures on a local pipe. |
@@ -90,6 +90,7 @@ Files and state:
 | `%LOCALAPPDATA%\Deckhand\devices.json` | Paired devices. Contains only SHA-256 hashes of device tokens, never the tokens themselves. |
 | `%LOCALAPPDATA%\Deckhand\apps.json` | Local app allowlist (ids, names, launch definitions, close behavior and force-close permission). Never written by API clients. |
 | `%LOCALAPPDATA%\Deckhand\obs.json` | OBS WebSocket password, encrypted with DPAPI for the current Windows user. Created only when you save a password in the tray. |
+| `%LOCALAPPDATA%\Deckhand\streammode.json` | Scene name and app ids for stream mode. Created when you save them in the tray. |
 | `Cert:\CurrentUser\My` | The agent certificate and private key (referenced by `certificateThumbprint` in settings). |
 
 ### Changing the port
@@ -107,7 +108,10 @@ Right-click the tray icon:
 - **Pair a device...** opens the pairing dialog (double-clicking the icon does the same).
 - **Devices...** lists paired devices with name, pairing time and last API use, and lets you revoke a device. Revocation invalidates its token immediately.
 - **OBS connection...** saves, removes and tests the OBS WebSocket password. A saved password is never shown again.
-- **Exit** stops the API and exits.
+- **Stream mode...** chooses the scene and the apps that the phone's **Stream mode** button prepares.
+- **Start with Windows** is off by default. It adds or removes one entry for your user under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. If you move the program, turn it on again.
+- **Cancel restart** or **Cancel shutdown** appears at the top while a phone has asked for one.
+- **Exit** stops the API, calls off a pending restart or shutdown, and exits.
 
 The pairing dialog shows:
 
@@ -379,12 +383,14 @@ All require the bearer token. The agent talks to OBS only at `127.0.0.1:4455` wi
 | `POST /api/obs/stream/start`, `/stream/stop` | Streaming; both need `{ "confirm": true }` |
 | `POST /api/obs/scenes/{id}/activate` | Switch the program scene |
 | `POST /api/obs/inputs/{id}/mute`, `/unmute` | Mute an audio input |
+| `POST /api/obs/stream-mode/start` | Start OBS, select the scene and start the apps chosen in the tray; never starts the stream |
 
 Commands are idempotent (starting a running recording does nothing) and return the same body as `GET /api/obs`:
 
 ```json
 {
   "connection": "connected",
+  "streamMode": { "configured": true, "running": false, "steps": [] },
   "stream": { "active": false, "reconnecting": false, "durationMs": 0 },
   "record": { "active": true, "paused": false, "durationMs": 754000 },
   "virtualCameraActive": false,
@@ -394,13 +400,14 @@ Commands are idempotent (starting a running recording does nothing) and return t
 }
 ```
 
-`connection` is `connected`, `notRunning`, `passwordRequired`, `authenticationFailed` or `unavailable`; the other fields are present only when connected. `replayBufferActive` and `virtualCameraActive` are omitted when OBS does not have that output available.
+`connection` is `connected`, `notRunning`, `passwordRequired`, `authenticationFailed` or `unavailable`; the fields after `streamMode` are present only when connected. While stream mode runs, and for two minutes after, `steps` lists each part with `name`, `status` (`pending`, `running`, `done`, `failed`) and an `error` code. `replayBufferActive` and `virtualCameraActive` are omitted when OBS does not have that output available.
 
 | Status | `error` | Meaning |
 | --- | --- | --- |
 | `400` | `confirmation_required` | The request lacked `{ "confirm": true }`. Clients must ask the user first. |
 | `404` | `obs_scene_not_found`, `obs_input_not_found` | The id is not in OBS any more. |
 | `409` | `obs_not_recording`, `obs_request_failed` | OBS cannot do that now. |
+| `409` | `stream_mode_not_configured`, `stream_mode_no_obs`, `obs_streaming`, `obs_recording` | Stream mode cannot run. |
 | `503` | `obs_not_running`, `obs_password_required`, `obs_authentication_failed`, `obs_unavailable` | No usable OBS connection; nothing was sent. |
 | `503` | `obs_result_unknown` | The connection was lost after sending the command. It is not repeated. |
 
@@ -430,6 +437,50 @@ Requires the bearer token. Read-only. The PC takes a sample only when a client a
 - `sensorService` is `connected`, `driverMissing` (the service runs but PawnIO is not installed) or `notRunning`. Without the service, CPU and drive temperatures are missing and everything else works.
 - `whea` lists up to 20 Windows hardware error events from the last 30 days. `recentErrors` and `recentCorrected` count the last 7 days and raise a critical or a warning alert. `available: false` means the log could not be read, which is not the same as no errors.
 - `gpu` is omitted when no supported GPU is found.
+
+### Power, audio and sharing
+
+All require the bearer token. Power and audio commands return the same body as `GET /api/pc`:
+
+```json
+{
+  "power": { "pending": { "action": "restart", "secondsRemaining": 23 } },
+  "audio": { "output": { "percent": 35, "muted": false }, "microphone": { "muted": true } }
+}
+```
+
+| Endpoint | Action |
+| --- | --- |
+| `GET /api/pc` | Current state |
+| `POST /api/power/lock`, `/sleep`, `/restart`, `/shutdown` | All need `{ "confirm": true }` |
+| `POST /api/power/cancel` | Cancel a pending action |
+| `POST /api/audio/volume` | `{ "percent": 0-100 }`, default output device |
+| `POST /api/audio/mute`, `/unmute` | Output |
+| `POST /api/audio/microphone/mute`, `/unmute` | Default microphones (recording and calls) |
+| `POST /api/audio/media/play-pause`, `/next`, `/previous`, `/stop` | Media keys |
+| `POST /api/share/link` | `{ "url": "https://..." }`, opens in the default browser |
+| `POST /api/share/text` | `{ "text": "..." }`, replaces the clipboard (up to 4000 characters) |
+
+- Restart and shutdown wait **30 seconds** and can be cancelled from the phone or the tray. They never force apps to close, so an app with unsaved work can hold them; Windows then shows its usual screen on the PC.
+- Sleep, restart and shutdown are refused (`409`) in the same cases as closing OBS, and while an app upgrade runs. This is checked again when the 30 seconds are over; `power.lastFailure` then says why nothing happened.
+- Only complete `http` and `https` links without user name or password are opened. Everything else is `400 invalid_link`.
+- Other errors: `confirmation_required`, `invalid_volume`, `invalid_text` (`400`); `power_action_pending`, `upgrade_running`, `nothing_to_cancel`, `audio_device_missing` (`409`); `power_failed`, `audio_failed`, `share_failed` (`500`).
+
+### App upgrades (winget)
+
+| Endpoint | Action |
+| --- | --- |
+| `GET /api/winget` | Last list and progress |
+| `POST /api/winget/scan` | Look for pending upgrades in the `winget` source |
+| `POST /api/winget/upgrade` | `{ "ids": ["7zip.7zip"], "confirm": true, "confirmAll": false }` |
+| `POST /api/winget/cancel` | Skip the upgrades that have not started |
+
+- Only ids from the last scan are accepted. Selecting every pending upgrade also needs `confirmAll` (`400 confirm_all_required` otherwise); the app asks a second time.
+- Upgrades run one after another with fixed arguments. A running installer is never interrupted.
+- The agent is not elevated. Installers that need it show the normal UAC prompt **on the PC**, and you approve it there. A declined or expired prompt marks only that app as failed.
+- OBS is upgraded only while it is closed. Other running apps may be closed by their own installers.
+- winget has no machine-readable output, so its table is parsed. Rows that are not fully understood are left out.
+- Errors: `winget_busy` and `winget_selection_invalid` (`409`).
 
 ### Optional sensor service
 
@@ -505,6 +556,7 @@ The script reads the stored credential and checks the server's offered certifica
 | `pwsh .\scripts\try-api.ps1 launch <id>` | `POST /api/apps/<id>/launch` |
 | `pwsh .\scripts\try-api.ps1 close <id>` | `POST /api/apps/<id>/close` |
 | `pwsh .\scripts\try-api.ps1 force-close <id>` | `POST /api/apps/<id>/force-close` |
+| `pwsh .\scripts\try-api.ps1 obs`, `monitor`, `pc` or `updates` | `GET /api/obs`, `/api/monitor`, `/api/pc` or `/api/winget` (read-only) |
 | `pwsh .\scripts\try-api.ps1 forget` | Deletes the stored credential locally (no server request) |
 
 Example first pairing and launch (PowerShell 7):
@@ -552,7 +604,10 @@ The Android client is a native Kotlin app in `android/` (`com.deckhand.app`). It
 ### Screens and behavior
 
 - **Pairing screen:** enter the PC IP/host, port (default `47470`), the one-time code from the tray, and a device name; tap **Fetch certificate**. The phone opens a TLS connection and reads only the server's leaf certificate SHA-256 fingerprint; no HTTP request, code or token is sent. Compare the displayed fingerprint with the PC tray, then tap **Confirm & pair**. Only then does the phone open a new connection pinned to that fingerprint and send `POST /api/pair`. A fingerprint mismatch or untrusted certificate aborts before any HTTP bytes are written. The code is single-use on the PC; if it expired or was invalidated, create a new code in the tray.
-- **Deck (main screen):** a grid of large live tiles: stream, record, pause, every audio input and every scene. Starting or stopping a stream and stopping a recording ask for confirmation; if the state changes while the dialog is open, the dialog closes instead of doing something else. If the PC stops answering, the last tiles stay visible but are dimmed and disabled. When OBS is closed the screen offers **Launch OBS**.
+- **Deck (main screen):** a grid of large live tiles: stream, record, pause, every audio input and every scene. Starting or stopping a stream and stopping a recording ask for confirmation; if the state changes while the dialog is open, the dialog closes instead of doing something else. If the PC stops answering, the last tiles stay visible but are dimmed and disabled. When OBS is closed the screen offers **Launch OBS**. **Stream mode** appears once it is set up in the tray; it starts OBS, selects your scene and starts your apps, but never the stream, and it is unavailable while OBS streams or records.
+- **PC:** volume, mute, microphone mute, media keys, lock, sleep, restart and shut down. Every power action asks first; a pending restart or shutdown shows a countdown and a **Cancel** button.
+- **App updates** (from PC): check for winget updates, select apps and update them after a confirmation, with progress for each one. Updating everything asks twice.
+- **Send to PC** (from PC, or from the share menu of any Android app): open a link on the PC or copy text to its clipboard. Nothing is sent until you tap a button.
 - **Monitor:** cards for CPU, GPU, memory, temperatures, disks, network and hardware errors, updated every two seconds only while the screen is visible. High temperatures and recent hardware errors turn their card amber or red, appear in a banner and mark the **Monitor** tab. Tap **Hardware errors** for the list of events.
 - **Apps:** allowlisted apps with running state and **Launch** / **Close** buttons. Closing OBS (or any `gracefulOnly` app) asks for confirmation. **Force close** is shown only for apps whose server-provided `forceCloseAllowed` is `true` (never OBS) and always asks for confirmation. Actions are serialized per app; buttons show busy state while a request is in flight. One phone layout is used for narrow screens and a two-column grid for tablets (`sw600dp`).
 - **Connection:** change the PC IP/host or port without re-pairing, or start a new pairing. The device token and pinned certificate fingerprint are preserved. If the new address presents a different certificate, the request is refused before the token is sent and the app tells you to pair again.
@@ -603,6 +658,19 @@ Do this with OBS only, and never start a real stream just to test.
 3. Install the sensor service, wait a few seconds and check that CPU and drive temperatures appear. Stop the `DeckhandSensors` service: they disappear and the banner returns.
 4. Tap **Hardware errors** and compare it with Event Viewer (System log, source WHEA-Logger).
 
+### PC controls verification checklist
+
+Automated tests use fakes for all of this, so check it once by hand. Save your work first.
+
+1. **Volume and mute:** move the slider, mute and unmute the sound and the microphone, and compare with Windows Settings. Try the media keys while something plays.
+2. **Send to PC:** share a web page from the phone browser to Deckhand and tap **Open link**. Copy a text and paste it on the PC.
+3. **Lock** the PC and unlock it.
+4. **Restart, cancelled:** ask for a restart and cancel it on the phone. Repeat and cancel it from the tray.
+5. **Restart, sleep and shut down** for real when it suits you. With OBS recording, all three must be refused.
+6. **App updates:** check for updates, pick one small app and update it. Approve the UAC prompt on the PC if it appears. Decline one to see the error.
+7. **Stream mode:** set it up in the tray with OBS open, close OBS, then tap **Start stream mode**. OBS opens with your scene and your apps start; the stream stays off.
+8. **Start with Windows:** turn it on in the tray, sign out and in again, and check that the icon appears.
+
 ## Firewall for phone access
 
 The agent **does not modify Windows Firewall and never asks for elevation**. Windows may show its own prompt the first time the agent listens; allow **Private networks only**.
@@ -649,6 +717,7 @@ This command is intentionally **not** run by the build, tests, or agent.
 - **ObsServiceTests, ObsApiIntegrationTests:** the real WebSocket client against a fake obs-websocket 5.x server: authentication, state, fixed commands, confirmations, reconnects, and every reason to refuse closing OBS.
 - **ApiIntegrationTests:** real Kestrel HTTPS server with pinned certificate: pair then status, 401 cases, revocation, code invalidation after 5 failures and 429 rate limiting, invalid device names, unknown code.
 - **MonitorTests:** sampling, caching, alert limits, WHEA history, missing sources, the monitor endpoint, and the sensor pipe over a real local pipe.
+- **PowerServiceTests, WingetTests, PcApiIntegrationTests:** cancel window, OBS and upgrade checks, table parsing, selection rules, exit codes, link and text validation, stream mode, authentication and confirmation of every route. All of them use fakes: nothing is locked, restarted, opened or installed.
 - **AppApiIntegrationTests:** app endpoint auth, allowlist state/policies, launch/close/force-close responses and outcomes, OBS force-close 403, sanitized launch errors, unknown ids, client bodies/query ignored, ordinary close never force-terminates.
 
 ## Security notes
@@ -659,6 +728,8 @@ This command is intentionally **not** run by the build, tests, or agent.
 - The app allowlist lives only in local `%LOCALAPPDATA%\Deckhand\apps.json`; API clients can address apps by id only and cannot supply paths, arguments, environment variables or commands. Process detection and force close are scoped to each app's own install definition, and OBS force close is always forbidden.
 - `scripts/try-api.ps1` stores its device token and pinned fingerprint as a generic Windows Credential Manager entry for the current Windows user (never in files or printed output). Treat the Windows account as trusted, and revoke unused devices from the tray.
 - The Android app pins the certificate fingerprint the user confirmed and refuses certificate changes before sending any token or code; token and code are never logged or saved in plaintext. The token is encrypted with a non-exportable AES-GCM Android Keystore key and stored in private SharedPreferences with backups/device transfer disabled. The one-time code is not stored or restored across rotation, and the app sends no pairing code until the user confirms the displayed fingerprint. Android uses TLS without hostname verification by design (the pinned certificate fingerprint is the identity, so PC IP changes keep working).
+- Links from the phone are opened only if they are plain `http` or `https`; the validated address is passed to the default browser and never to a command line. Any paired phone can replace the PC clipboard, but none can read it.
+- winget and `shutdown.exe` are started by full path, without a shell, with fixed arguments. The only variable part is a package id from the PC's own list.
 - The optional sensor service is the only elevated part. It accepts no input, its pipe is outbound-only and limited to one Windows account, and the agent only trusts a pipe owned by SYSTEM.
 - Pairing is intentionally simple for a home LAN; do not expose the port to the internet or to untrusted networks.
 
@@ -669,4 +740,4 @@ This command is intentionally **not** run by the build, tests, or agent.
 3. **Android app.** Done: native Kotlin/XML app in `android/` (`minSdk 25`), phone and tablet layouts, dark theme, certificate-fingerprint-confirmed pairing with pinned TLS, Keystore-encrypted token storage, app list with launch/close and policy/confirmation-gated force close, editable PC address preserving token/pin, clear errors, no background polling, rotation-safe single-flight operations, JVM unit tests, clean Android lint, APK build/install docs and OBS-only manual device checklist.
 4. **OBS stream deck.** Done: loopback-only obs-websocket client, DPAPI-protected password entered in the tray, fixed endpoints, OBS close protection, live tile grid on Android with confirmations and keep-alive polling only while visible.
 5. **Hardware monitor.** Done: usage, temperatures and WHEA events without elevation, an optional read-only sensor service for administrator-only sensors, alerts, Android monitor screen polled only while visible.
-6. `winget` and extras.
+6. **winget and extras.** Done: selected winget upgrades with progress, power actions with a cancel window, audio and media keys, link and text sharing, stream mode, optional start with Windows, and a consistency pass over the Android screens.

@@ -33,6 +33,26 @@
             android:exported="false" />
 
         <activity
+            android:name=".PcActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".UpdatesActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ShareActivity"
+            android:exported="true"
+            android:label="@string/share_title"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <activity
             android:name=".PairingActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />

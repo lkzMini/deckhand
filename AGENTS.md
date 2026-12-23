@@ -19,11 +19,13 @@ Implement only the requested milestone; do not build ahead into later milestones
 3. **Android app.** (Done)
 4. **OBS stream deck.** (Done)
 5. **Hardware monitoring and WHEA errors.** (Done)
-6. `winget` and extras.
+6. **`winget` and extras.** (Done)
 
 Milestone 1 complete: tray app, HTTPS API, self-signed certificate generated on first run, pairing (short-lived one-time code + certificate fingerprint shown in tray), rate-limited pairing, tokens stored hashed, device revocation, single protected `GET /api/status` endpoint, tests, try-it script.
 
 Milestone 2 complete: local `apps.json` allowlist, OBS detection on first run, authenticated app list/launch/close/force-close endpoints, single-instance launch with verified foreground reporting, graceful close policies, explicit force close (forbidden for OBS), extended try script with Windows Credential Manager storage, tests using a fake runtime, manual real-app checklist in `README.md`.
+
+Milestone 6 complete: winget upgrades by id, power with cancel window, audio and media keys, sharing, stream mode, optional start with Windows.
 
 Milestone 5 complete: on-demand monitor endpoint, optional read-only elevated sensor service, WHEA history and alerts, Android monitor screen.
 
@@ -167,6 +169,29 @@ Milestone 3 complete: native Kotlin/XML Android app in `android/` (`com.deckhand
 - Temperature limits live in Core, not in the client. Motherboard sensors never alert. WHEA alerts cover the last 7 days: error is critical, corrected is a warning. "Event log unreadable" must stay distinct from "no errors".
 - Android: `MonitorActivity` polls every 2 seconds only while visible. Other screens only reuse the last snapshot to mark the tab.
 
+## Milestone 6 design decisions (keep these invariants)
+
+### Agent
+
+- **winget:** `WingetService` accepts only ids from its last scan (case-sensitive, strict `Publisher.Package` pattern). Fixed argument lists, no shell, full path to `winget.exe`. One upgrade at a time; cancel skips queued ones and never kills a running installer. Selecting everything needs `confirmAll`. Never add `--all`, `--force` or `--allow-reboot`. UAC is answered on the PC; never bypass or pre-elevate. OBS is upgraded only while it is not running.
+- `WingetParser` recognizes tables by the dashed line (headers are translated) and reads rows from the right. Skip rows that are not fully understood; never guess an id.
+- **Power:** `PowerService` checks `ObsActivity` and running upgrades when asked and again when the 30-second window ends. Never use `/f`, and never a `shutdown.exe` timeout above 0, because that implies `/f`. Lock is immediate and always allowed. Exiting the agent cancels a pending action.
+- **Audio:** default devices are looked up on every call; microphone mute covers the console and communications roles. A broken audio device must not hide the power controls.
+- **Sharing:** `ShareService.ParseLink` is the only gate before `UseShellExecute`. Keep it http/https only, with a host, without credentials, whitespace or control characters. Text goes only to the clipboard; there is no endpoint that reads it.
+- **Stream mode:** apps and scene are chosen only in the tray (`streammode.json`). It refuses while streaming or recording, never starts the stream, leaves running apps alone, and continues after a failed step.
+- **Start with Windows:** HKCU `Run` value, off by default, changed only from the tray menu.
+
+### Android
+
+- `PcActivity` and `MainActivity` share `TileActivity`: one fixed command per tile, confirmations bound to the exact path. `UpdatesActivity` and `ShareActivity` are detail screens of the PC tab (`ScreenActivity` with `subTitle`: Back button, no navigation bar).
+- The update confirmation key contains the exact ids, so a dialog can never apply to another selection.
+- `ShareActivity` is exported for `ACTION_SEND` text only. It pre-fills the text and must never send without a tap.
+- Error codes inside state responses are translated with `ErrorMapper.codeMessage`; unknown codes get a generic text.
+
+### Verification
+
+- Never lock, sleep, restart, shut down, press media keys, change the clipboard, toggle startup or apply upgrades on the user's PC during development. Use the fakes. A winget scan and reading the audio state are harmless.
+
 ## Repository layout
 
 ```
@@ -177,19 +202,24 @@ src/Deckhand.Core/
   Devices/          DeviceStore, DeviceInfo
   Network/          NetworkAddresses
   Monitoring/       MonitorService, MonitorModels, SensorPipe
+  Power/            PowerService, IPowerRuntime
+  Audio/            AudioModels (IAudioRuntime)
+  Share/            ShareService, IShareRuntime
+  Winget/           WingetService, WingetParser, IWingetRunner
+  StreamMode/       StreamModeService, StreamModeStore
   Obs/              ObsService, ObsWebSocketSession, ObsSettingsStore, ObsModels
   Pairing/          PairingService, PairingRateLimiter
   Security/         TokenGenerator
-src/Deckhand.Api/   DeckhandServer, ObsEndpoints, MonitorEndpoints, DeckhandServerOptions, DeviceTokenAuthenticationHandler, ApiContracts
-src/Deckhand.Agent/ Program, TrayApplicationContext, PairingDialog, DevicesDialog, ObsDialog (+ DialogLayout), IconFactory, WindowsAppRuntime, WindowsObsSupport, WindowsMonitorSources, ObsInstallLocator
+src/Deckhand.Api/   DeckhandServer, ObsEndpoints, MonitorEndpoints, PcEndpoints, WingetEndpoints, DeckhandServerOptions, DeviceTokenAuthenticationHandler, ApiContracts
+src/Deckhand.Agent/ Program, TrayApplicationContext, PairingDialog, DevicesDialog, ObsDialog (+ DialogLayout), IconFactory, WindowsAppRuntime, WindowsObsSupport, WindowsMonitorSources, WindowsPcRuntimes, StreamModeDialog, ObsInstallLocator
 src/Deckhand.SensorService/ Program, ElevatedSensorReader (optional LocalSystem service)
 tests/Deckhand.Tests/
 scripts/try-api.ps1, install-sensor-service.ps1
 android/
   app/src/main/java/com/deckhand/app/
-    core/           Fingerprint, ServerAddress, Json, ApiCodec, Errors, SessionStore, PairingCoordinator, AppActionPolicy, LiveState, ObsModels
+    core/           Fingerprint, ServerAddress, Json, ApiCodec, Errors, SessionStore, PairingCoordinator, AppActionPolicy, LiveState, ObsModels, MonitorModels, PcModels, WingetModels
     platform/       SocketTlsTransport, KeystoreTokenCipher (SharedPreferencesStore), DeckhandController, LiveFeature
-    *.kt            DeckhandApplication, ScreenActivity, MainActivity (deck), AppsActivity, PairingActivity, AddressActivity, TileAdapter, AppsAdapter, UiUtils
+    *.kt            DeckhandApplication, ScreenActivity, MainActivity (deck), AppsActivity, PairingActivity, AddressActivity, MonitorActivity, PcActivity, UpdatesActivity, ShareActivity, TileActivity, adapters, UiUtils
   app/src/main/res/ layouts (shared, sized by values-sw600dp; pairing has a layout-sw600dp variant), values (theme/colors/strings), drawables, xml backup rules
   app/src/test/java/com/deckhand/app/core/  JVM unit tests
 ```

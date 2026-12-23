@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:paddingLeft="@dimen/screen_padding"
+    android:paddingTop="12dp"
+    android:paddingRight="@dimen/screen_padding"
+    android:paddingBottom="12dp">
+
+    <include layout="@layout/view_header" />
+
+    <include layout="@layout/view_banner" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="10dp"
+        android:layout_weight="1">
+
+        <GridView
+            android:id="@+id/updates_grid"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:drawSelectorOnTop="true"
+            android:horizontalSpacing="@dimen/tile_spacing"
+            android:listSelector="@drawable/bg_tile_selector"
+            android:numColumns="@integer/card_columns"
+            android:paddingBottom="8dp"
+            android:scrollbarStyle="outsideOverlay"
+            android:stretchMode="columnWidth"
+            android:verticalSpacing="@dimen/tile_spacing" />
+
+        <TextView
+            android:id="@+id/empty_text"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:lineSpacingMultiplier="1.15"
+            android:padding="24dp"
+            android:textColor="@color/text_secondary"
+            android:textSize="@dimen/body_size"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <LinearLayout
+        style="?android:attr/buttonBarStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:orientation="horizontal"
+        android:padding="0dp">
+
+        <Button
+            android:id="@+id/select_all_button"
+            style="@style/DeckhandButton.Secondary"
+            android:layout_marginEnd="8dp"
+            android:minWidth="120dp"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/main_button"
+            style="@style/DeckhandButton.Primary"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:text="@string/updates_scan" />
+    </LinearLayout>
+</LinearLayout>
