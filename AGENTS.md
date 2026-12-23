@@ -23,7 +23,7 @@ Implement only the requested milestone; do not build ahead into later milestones
 
 Milestone 1 complete: tray app, HTTPS API, self-signed certificate generated on first run, pairing (short-lived one-time code + certificate fingerprint shown in tray), rate-limited pairing, tokens stored hashed, device revocation, single protected `GET /api/status` endpoint, tests, try-it script.
 
-Milestone 2 complete: local `apps.json` allowlist, OBS detection on first run, authenticated app list/launch/close/force-close endpoints, single-instance launch with verified foreground reporting, graceful close policies, explicit force close (forbidden for OBS), extended try script with Windows Credential Manager storage, tests using a fake runtime, manual real-app checklist in `README.md`.
+Milestone 2 complete: local `apps.json` allowlist, OBS detection on first run, authenticated app list/launch/close/force-close endpoints, single-instance launch with verified foreground reporting, graceful close policies, explicit force close (forbidden for OBS), extended try script with Windows Credential Manager storage, tests using a fake runtime, manual real-app checklist in `docs/testing.md`.
 
 Milestone 6 complete: winget upgrades by id, power with cancel window, audio and media keys, sharing, stream mode, optional start with Windows.
 
@@ -31,7 +31,7 @@ Milestone 5 complete: on-demand monitor endpoint, optional read-only elevated se
 
 Milestone 4 complete: loopback-only OBS client with DPAPI-protected password, fixed OBS endpoints, OBS close protection, Android tile deck with live state and confirmations.
 
-Milestone 3 complete: native Kotlin/XML Android app in `android/` (`com.deckhand.app`, `minSdk 25`), phone and `sw600dp` tablet layouts, dark framework theme, fingerprint-confirmed pairing over pinned TLS, Android Keystore AES-GCM token storage in private SharedPreferences, app list with launch/close and conditional confirmed force close, editable PC address preserving token/pin, clear error messages, no background polling, rotation-safe single-flight controller, 48 JVM unit tests, clean Android lint, APK build/install docs and OBS-only manual device checklist in `README.md`.
+Milestone 3 complete: native Kotlin/XML Android app in `android/` (`com.deckhand.app`, `minSdk 25`), phone and `sw600dp` tablet layouts, dark framework theme, fingerprint-confirmed pairing over pinned TLS, Android Keystore AES-GCM token storage in private SharedPreferences, app list with launch/close and conditional confirmed force close, editable PC address preserving token/pin, clear error messages, no background polling, rotation-safe single-flight controller, 48 JVM unit tests, clean Android lint, APK build/install docs and OBS-only manual device checklist in `docs/testing.md`.
 
 ## Product phase (current)
 
@@ -101,7 +101,7 @@ Milestones are done; the current work turns Deckhand into a finished product. Se
 - Claude launches via MSIX AUMID `Claude_pzs8sxrjxfjjc!Claude`; process matching must only match processes under the current package install location, never Claude Code CLI processes under `%LOCALAPPDATA%\Claude-Data`.
 - WhatsApp launches via MSIX AUMID `5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App`; it can be running hidden in the tray with no main window (`MainWindowHandle == 0`).
 - Discord launches via `%LOCALAPPDATA%\Discord\Update.exe --processStart Discord.exe`; never pin a version folder; match `Discord.exe` only directly inside an immediate subfolder of `%LOCALAPPDATA%\Discord` (Discord moved from `app-x.y.z` to `phoenix-x.y.z` in late 2026), never the root launcher stub (`SquirrelProcessMatcher`).
-- Claude `closeBehavior` default is conservatively `minimizeToTray` based on bundled evidence; live close behavior was intentionally not tested and must stay documented in the `README.md` manual checklist.
+- Claude `closeBehavior` default is conservatively `minimizeToTray` based on bundled evidence; live close behavior was intentionally not tested and must stay documented in the `docs/testing.md` manual checklist.
 
 ### Launch and close behavior
 
@@ -117,7 +117,7 @@ Milestones are done; the current work turns Deckhand into a finished product. Se
 
 - `scripts/try-api.ps1` actions: default/`status`, `list`, `launch <id>`, `close <id>`, `force-close <id>`, `forget`. Stores device token and pinned fingerprint in Windows Credential Manager (generic credential target `Deckhand CLI|<server URL>`) for the current Windows user; never prints the token or saves it to files.
 - `-Pair` or `-Code` forces fresh pairing. On later runs a changed server fingerprint or a `401` must refuse automatically and instruct re-pairing with `-Pair`. `forget` deletes the stored credential locally.
-- Automated tests must never launch, close, force-close or terminate real applications; use the fake runtime. Real-app verification stays in the README manual checklist. Agents must not close or force-close running apps on the user's PC without asking first.
+- Automated tests must never launch, close, force-close or terminate real applications; use the fake runtime. Real-app verification stays in the `docs/testing.md` manual checklist. Agents must not close or force-close running apps on the user's PC without asking first.
 
 ## Milestone 3 design decisions (keep these invariants)
 
@@ -277,4 +277,4 @@ adb -s <device-serial> install -r app\build\outputs\apk\debug\app-debug.apk
 - Do not run firewall commands or change firewall rules/network profile as part of development.
 - Do not launch, close or force-close real apps during automated tests or investigation without the user's permission; tests use the fake runtime. For Android real tests use OBS only; never touch Discord/WhatsApp/Claude.
 - Do not install on a device without asking which device; use explicit `adb -s <serial>`.
-- When behavior changes, update `README.md`, this file if design-relevant, and tests.
+- When behavior changes, update `README.md` or the matching file in `docs/`, this file if design-relevant, and tests.
