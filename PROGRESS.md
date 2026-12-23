@@ -41,3 +41,4 @@ four-tab Android app). Talk to the user in Spanish; no subagents; keep output sh
 - Android app installed on the MotoG3 (adb over Wi-Fi, pairing kept); the four tabs were checked on screen.
   Not tried on the device: actions, confirmations, Power, updates, send to PC, app grid with apps.
 - Known limit: a webcam source without a microphone may still be listed (hide it in the deck editor).
+- 0.1.1: layouts adapt to screen and text size (checked at three sizes on the MotoG3; not yet on the G52). Sensor service installed on the PC.

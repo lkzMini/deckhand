@@ -125,6 +125,7 @@ class MainActivity : TileActivity(R.layout.activity_obs, NavTab.DECK) {
                 val view = tileView(tile, layout, row)
                 val params = view.layoutParams as LinearLayout.LayoutParams
                 params.width = 0
+                params.height = LinearLayout.LayoutParams.MATCH_PARENT
                 params.weight = 1f
                 if (index == 0 && pair.size > 1) params.marginEnd = resources.getDimensionPixelSize(R.dimen.tile_spacing)
                 row.addView(view)

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="80dp"
+    android:layout_height="wrap_content"
+    android:minHeight="80dp"
     android:layout_marginBottom="@dimen/tile_spacing"
     android:clickable="true"
     android:focusable="true"
@@ -23,7 +24,8 @@
         android:layout_height="wrap_content"
         android:ellipsize="end"
         android:fontFamily="sans-serif-medium"
-        android:maxLines="1"
+        android:gravity="center"
+        android:maxLines="2"
         android:textColor="@color/text_primary"
         android:textSize="@dimen/body_size" />
 
@@ -32,7 +34,8 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:ellipsize="end"
-        android:maxLines="1"
+        android:gravity="center"
+        android:maxLines="2"
         android:textColor="@color/text_primary"
         android:textSize="@dimen/caption_size" />
 </LinearLayout>

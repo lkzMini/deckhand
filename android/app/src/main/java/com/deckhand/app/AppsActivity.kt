@@ -38,6 +38,7 @@ class AppsActivity : ScreenActivity(R.layout.activity_apps, NavTab.APPS), Contro
         refreshButton.setOnClickListener { controller.refreshApps() }
         adapter = AppsAdapter(this, deckhand.icons)
         appsGrid.adapter = adapter
+        appsGrid.columnWidth = scaledWithText((APP_COLUMN_DP * resources.displayMetrics.density).toInt())
         appsGrid.setOnItemClickListener { _, _, position, _ -> requestAction(adapter.getItem(position), AppAction.LAUNCH) }
         appsGrid.setOnItemLongClickListener { _, _, position, _ ->
             showSheet(adapter.getItem(position))
@@ -172,5 +173,9 @@ class AppsActivity : ScreenActivity(R.layout.activity_apps, NavTab.APPS), Contro
         val app = snapshot.apps.firstOrNull { it.id == key.substringAfter(':') } ?: return null
         if (app.id in snapshot.busyAppIds || !AppActionPolicy.canInvoke(app, action)) return null
         return app to action
+    }
+
+    private companion object {
+        const val APP_COLUMN_DP = 76
     }
 }

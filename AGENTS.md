@@ -212,6 +212,10 @@ No UI text is hardcoded: PC window `Strings/en-US/Resources.resw`, tray `Strings
 
 Meanings are defined once per app (Android `res/values/colors.xml`, window `App.xaml`, tray `TrayColors`): red only for live, recording and destructive actions; amber for paused, muted and warnings (including failures); green for connected or on; gray for off or unavailable; blue accent for selection and primary actions. Every state also has a label, icon or shape.
 
+## Android layout sizes
+
+Never give a view that holds text a fixed height: use `wrap_content` with `minHeight`, so every screen size and font scale fits. Grid column widths grow with the font scale (`ScreenActivity.scaledWithText`), and cards in one grid keep the same number of lines.
+
 ## Repository layout
 
 ```

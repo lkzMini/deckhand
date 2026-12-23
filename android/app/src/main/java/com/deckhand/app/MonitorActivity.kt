@@ -21,6 +21,7 @@ class MonitorActivity : ScreenActivity(R.layout.activity_monitor, NavTab.MONITOR
         grid = findViewById(R.id.tile_grid)
         adapter = MonitorAdapter(this)
         grid.adapter = adapter
+        grid.columnWidth = scaledWithText(resources.getDimensionPixelSize(R.dimen.tile_column_width))
         grid.setOnItemClickListener { _, _, position, _ ->
             if (adapter.getItem(position).opensDetails) showHardwareErrors()
         }

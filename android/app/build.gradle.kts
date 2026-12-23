@@ -13,8 +13,8 @@ android {
         applicationId = "com.deckhand.app"
         minSdk = 25
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
     }
 
     // Your own release key, described by android/keystore.properties (never committed). Without that

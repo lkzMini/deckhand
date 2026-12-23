@@ -123,6 +123,10 @@ abstract class ScreenActivity(
     protected fun openConnection() = startActivity(Intent(this, AddressActivity::class.java))
 
     /** The state of the connection next to the title; hidden when [text] is null. */
+    /** A width that fits text must grow with the text size the user chose. */
+    protected fun scaledWithText(pixels: Int): Int =
+        (pixels * resources.configuration.fontScale.coerceAtLeast(1f)).toInt()
+
     protected fun showChip(text: Int?, color: Int = R.color.ok) {
         val chip = findViewById<TextView>(R.id.connection_chip)
         chip.visibility = if (text == null) View.GONE else View.VISIBLE

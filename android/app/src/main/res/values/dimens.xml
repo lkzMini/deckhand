@@ -6,7 +6,7 @@
     <dimen name="caption_size">13sp</dimen>
     <dimen name="app_name_size">18sp</dimen>
     <dimen name="button_text_size">14sp</dimen>
-    <dimen name="tile_column_width">140dp</dimen>
+    <dimen name="tile_column_width">120dp</dimen>
     <dimen name="tile_height">104dp</dimen>
     <dimen name="tile_padding">12dp</dimen>
     <dimen name="tile_spacing">8dp</dimen>

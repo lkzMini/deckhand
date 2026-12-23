@@ -55,7 +55,8 @@
 
     <style name="DeckhandNavItem">
         <item name="android:layout_width">0dp</item>
-        <item name="android:layout_height">56dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">56dp</item>
         <item name="android:layout_weight">1</item>
         <item name="android:background">@drawable/bg_nav_item</item>
         <item name="android:drawableTint">@color/nav_text</item>
@@ -99,7 +100,10 @@
     <!-- A full-width or half-width action with an icon before its label. -->
     <style name="DeckhandRow">
         <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">52dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:paddingTop">6dp</item>
+        <item name="android:paddingBottom">6dp</item>
         <item name="android:layout_marginBottom">8dp</item>
         <item name="android:background">@drawable/bg_row</item>
         <item name="android:clickable">true</item>

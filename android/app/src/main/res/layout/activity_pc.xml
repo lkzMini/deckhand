@@ -65,7 +65,8 @@
                     <SeekBar
                         android:id="@+id/volume_bar"
                         android:layout_width="0dp"
-                        android:layout_height="52dp"
+                        android:layout_height="wrap_content"
+                        android:minHeight="52dp"
                         android:layout_weight="1"
                         android:max="100" />
                 </LinearLayout>
@@ -79,6 +80,7 @@
             android:id="@+id/mute_sound"
             style="@style/DeckhandRow"
             android:layout_width="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1"
             android:layout_marginEnd="8dp"
             android:drawableStart="@drawable/ic_volume"
@@ -88,6 +90,7 @@
             android:id="@+id/mute_mic"
             style="@style/DeckhandRow"
             android:layout_width="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1"
             android:drawableStart="@drawable/ic_mic"
             android:text="@string/pc_mute_mic" />
