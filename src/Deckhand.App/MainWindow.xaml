@@ -1,0 +1,32 @@
+<Window x:Class="Deckhand.App.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Background="{StaticResource WindowBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="36" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid x:Name="TitleBar" Padding="16,0">
+            <TextBlock Text="Deckhand" VerticalAlignment="Center" Style="{StaticResource Caption}" />
+        </Grid>
+        <NavigationView x:Name="Navigation" Grid.Row="1" IsSettingsVisible="False" IsBackButtonVisible="Collapsed"
+            PaneDisplayMode="Left" OpenPaneLength="210" IsPaneToggleButtonVisible="False"
+            SelectionChanged="OnSelectionChanged">
+            <NavigationView.MenuItems>
+                <NavigationViewItem x:Uid="NavStatus" Tag="status"><NavigationViewItem.Icon><FontIcon Glyph="&#xEA18;" /></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem x:Uid="NavApps" Tag="apps"><NavigationViewItem.Icon><FontIcon Glyph="&#xE71D;" /></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem x:Uid="NavDeck" Tag="deck"><NavigationViewItem.Icon><FontIcon Glyph="&#xE7C8;" /></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem x:Uid="NavDevices" Tag="devices"><NavigationViewItem.Icon><FontIcon Glyph="&#xE8EA;" /></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem x:Uid="NavSettings" Tag="settings"><NavigationViewItem.Icon><FontIcon Glyph="&#xE713;" /></NavigationViewItem.Icon></NavigationViewItem>
+            </NavigationView.MenuItems>
+            <Grid Background="{StaticResource PageBrush}" CornerRadius="8,0,0,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <InfoBar x:Name="ErrorBar" Severity="Error" IsClosable="True" Margin="28,12,28,0" />
+                <Frame x:Name="Pages" Grid.Row="1" />
+            </Grid>
+        </NavigationView>
+    </Grid>
+</Window>

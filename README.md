@@ -2,7 +2,7 @@
 
 Deckhand is a personal remote control for a Windows 11 PC, used only on a home LAN.
 
-- **PC agent:** C# on .NET 10 (LTS), a lightweight Windows Forms tray app running as a normal user. No Electron, no web UI, no cloud services, no elevation.
+- **PC agent:** C# on .NET 10 (LTS), a lightweight Windows Forms tray app with a WinUI 3 window, running as a normal user. No Electron, no web UI, no cloud services, no elevation.
 - **Android client (`android/`):** native Kotlin app with XML views, `minSdk 25`, designed to run well on a 1 GB RAM phone.
 
 **Current status:** all six milestones are complete: agent skeleton, HTTPS API and device pairing; launch and close allowlisted apps; native Android app; OBS stream deck; hardware monitor; app updates, power, audio, sharing and stream mode.
@@ -66,7 +66,8 @@ The primary test device is the 1 GB RAM Moto G (Android 7.1 / API 25). An API 35
 | --- | --- |
 | `src/Deckhand.Core` | Pairing, device tokens, certificate handling, settings, app allowlist/config, launch/close orchestration, the OBS client, hardware monitoring, winget, power, sharing and stream mode. No UI or HTTP dependencies. |
 | `src/Deckhand.Api` | ASP.NET Core Minimal API host: HTTPS, pairing endpoint, app endpoints, bearer authentication, status endpoint. |
-| `src/Deckhand.Agent` | WinForms tray app: composition root, pairing dialog, devices/revocation dialog, Windows app runtime, OBS detection and hardware readings that need no elevation. |
+| `src/Deckhand.App` | WinUI 3 window opened from the tray; the build copies it to `app\` next to the agent. |
+| `src/Deckhand.Agent` | WinForms tray app: composition root, control pipe, installed-app scan, icons, Windows app runtime, OBS detection and hardware readings that need no elevation. |
 | `src/Deckhand.SensorService` | Optional, separate elevated Windows service that only publishes temperatures on a local pipe. |
 | `tests/Deckhand.Tests` | xUnit unit tests and Kestrel HTTPS integration tests (apps use a fake runtime; no real apps are touched). |
 | `scripts/install-sensor-service.ps1` | Installs or removes the optional sensor service (run it elevated). |
@@ -89,42 +90,38 @@ Files and state:
 | `%LOCALAPPDATA%\Deckhand\settings.json` | `port` and `certificateThumbprint`. Managed by the agent; `port` is user-editable while the agent is stopped. |
 | `%LOCALAPPDATA%\Deckhand\devices.json` | Paired devices. Contains only SHA-256 hashes of device tokens, never the tokens themselves. |
 | `%LOCALAPPDATA%\Deckhand\apps.json` | Local app allowlist (ids, names, launch definitions, close behavior and force-close permission). Never written by API clients. |
-| `%LOCALAPPDATA%\Deckhand\obs.json` | OBS WebSocket password, encrypted with DPAPI for the current Windows user. Created only when you save a password in the tray. |
+| `%LOCALAPPDATA%\Deckhand\obs.json` | OBS WebSocket password, encrypted with DPAPI for the current Windows user. Created only when you save a password in the Deckhand window. |
 | `%LOCALAPPDATA%\Deckhand\obsdeck.json` | Order, names and visibility of the scenes, audio inputs and actions on devices. |
-| `%LOCALAPPDATA%\Deckhand\streammode.json` | Scene name and app ids for stream mode. Created when you save them in the tray. |
+| `%LOCALAPPDATA%\Deckhand\streammode.json` | Scene name and app ids for stream mode. Created when you save them in the Deckhand window. |
 | `Cert:\CurrentUser\My` | The agent certificate and private key (referenced by `certificateThumbprint` in settings). |
 
 ### Changing the port
 
-1. Exit Deckhand from the tray menu.
-2. Edit `%LOCALAPPDATA%\Deckhand\settings.json` and change `"port"` (valid range 1-65535).
-3. Update the firewall rule if you created one, then start Deckhand again.
+Use **Settings > Port** in the Deckhand window; the agent restarts. Then update the firewall rule and the address on your devices.
 
-If the configured port is already in use, the agent shows an error and exits.
+If the configured port is already in use, the Status page says so.
 
-## Tray app
+## Tray icon and Deckhand window
 
-Right-click the tray icon:
+The tray icon shows the state by color: green all good, amber needs attention, red not working, gray starting. Its menu has **Open Deckhand** (also a click on the icon), **Pair a device...**, **Exit**, and **Cancel restart/shutdown** while a phone has asked for one.
 
-- **Pair a device...** opens the pairing dialog (double-clicking the icon does the same).
-- **Devices...** lists paired devices with name, pairing time and last API use, and lets you revoke a device. Revocation invalidates its token immediately.
-- **OBS connection...** saves, removes and tests the OBS WebSocket password. A saved password is never shown again.
-- **Stream mode...** chooses the scene and the apps that the phone's **Stream mode** button prepares.
-- **Start with Windows** is off by default. It adds or removes one entry for your user under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. If you move the program, turn it on again.
-- **Cancel restart** or **Cancel shutdown** appears at the top while a phone has asked for one.
-- **Exit** stops the API, calls off a pending restart or shutdown, and exits.
+The window (`app\Deckhand.App.exe`, WinUI 3) is a separate process that only runs while open. It talks to the agent over a named pipe that only your Windows account can open; the agent stays the only writer of settings.
 
-The pairing dialog shows:
+- **Status:** agent, firewall rule and network profile (read only), OBS, sensor service and paired devices with last seen. Problems say how to fix them; the window never changes the firewall itself.
+- **Apps:** tick installed apps (nothing is preselected), add a program, folder or web link, set name, icon and arguments, drag to reorder.
+- **OBS deck:** reorder, rename and hide scenes, audio inputs and actions, and set up stream mode.
+- **Devices:** pair a device and revoke devices. Revocation invalidates the token immediately.
+- **Settings:** Start with Windows (off by default; one entry under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`), OBS password (never shown again), sensor service instructions, port and the first-run guide.
 
-- LAN addresses to enter on the phone, for example `Wi-Fi: https://192.168.1.23:47470` (plus `This PC only: https://127.0.0.1:47470` for local testing).
-- A one-time pairing code (`XXXX-XXXX`), valid for 2 minutes.
-- The certificate's SHA-256 fingerprint, formatted over two lines.
+The first-run guide opens on a new setup: pair a device, connect OBS, choose apps.
+
+The pairing panel shows the LAN addresses, a one-time code (`XXXX-XXXX`, valid for 2 minutes) and the certificate's SHA-256 fingerprint.
 
 Pairing rules:
 
 - The code is single-use and expires after 2 minutes. "New code" replaces it immediately.
 - **5 failed pairing attempts invalidate the code**, even if the correct code is supplied afterwards. Generate a new code to continue. The source IP has also used its 5-per-minute rate limit at that point, so it may need to wait for the rate-limit window to pass before trying a new code.
-- Closing the dialog clears the active code.
+- Closing the pairing panel or leaving the page clears the active code.
 - Pairing attempts are rate-limited to **5 per minute per source IP** and **20 per minute globally** (`429` with `Retry-After`).
 
 ## Pairing flow and certificate pinning
@@ -135,9 +132,9 @@ The client trusts the server by **pinning the certificate fingerprint**, not by 
 
 Intended Android client flow (milestone 3) and the rule the client must follow:
 
-1. On the PC, open **Pair a device...** in the tray. A new code, addresses and the fingerprint are shown.
+1. On the PC, choose **Pair a device...** in the tray menu. A new code, addresses and the fingerprint are shown.
 2. On the phone, connect to the PC address and enter the one-time code. The phone reads the certificate offered by the server and **displays its SHA-256 fingerprint on screen**.
-3. The user **visually compares** the fingerprint shown on the phone with the one in the PC tray. **The user never types the fingerprint.**
+3. The user **visually compares** the fingerprint shown on the phone with the one in the Deckhand window. **The user never types the fingerprint.**
 4. If they match, the user confirms on the phone. The phone pins that fingerprint and only then sends the pairing code over the pinned TLS connection.
 5. The server returns a per-device token once. The phone stores it and sends `Authorization: Bearer <token>` on later requests, always requiring the pinned certificate.
 6. If the fingerprint does not match, the phone refuses to continue and sends nothing.
@@ -239,7 +236,7 @@ Request:
 }
 ```
 
-- `code`: the code shown in the tray. Case, spaces and hyphens are ignored.
+- `code`: the code shown in the Deckhand window. Case, spaces and hyphens are ignored.
 - `deviceName`: 1-64 characters after trimming, no control characters.
 
 Success: `200 OK`
@@ -387,7 +384,7 @@ All require the bearer token. The agent talks to OBS only at `127.0.0.1:4455` wi
 | `POST /api/obs/stream/start`, `/stream/stop` | Streaming; both need `{ "confirm": true }` |
 | `POST /api/obs/scenes/{id}/activate` | Switch the program scene |
 | `POST /api/obs/inputs/{id}/mute`, `/unmute` | Mute an audio input |
-| `POST /api/obs/stream-mode/start` | Start OBS, select the scene and start the apps chosen in the tray; never starts the stream |
+| `POST /api/obs/stream-mode/start` | Start OBS, select the scene and start the apps chosen in the Deckhand window; never starts the stream |
 
 `inputs` lists what the OBS audio mixer shows: audio sources in the program output, not hidden in the mixer, and for window, game and browser sources only with their audio option ticked. `actions` (`stream`, `record`, `pause`, `streamMode`) and the order and names of scenes and inputs follow `obsdeck.json`.
 
@@ -517,13 +514,13 @@ The script never installs PawnIO; it only tells you whether it is present.
 
 1. In OBS open **Tools > WebSocket Server Settings**, tick **Enable WebSocket server**, keep port `4455` and authentication enabled.
 2. Use **Show Connect Info** to copy the password.
-3. In the Deckhand tray choose **OBS connection...**, paste it and press **Save password**. The dialog tests the connection right away.
+3. In the Deckhand window choose **Settings > OBS connection > Set password** and paste it. The connection is tested right away.
 
 The password is encrypted with DPAPI for your Windows account, is never logged and is never part of an API response.
 
 ## Try it from this PC
 
-1. Start the agent and open **Pair a device...** in the tray.
+1. Start the agent and choose **Pair a device...** in the tray menu.
 2. In a terminal in this repository, run:
 
 ```powershell
@@ -539,7 +536,7 @@ powershell -File .\scripts\try-api.ps1
 ### First run (pairing)
 
 1. Connects with TLS and prints the SHA-256 fingerprint offered by the server.
-2. Asks you to confirm it matches the tray fingerprint. Nothing is sent if you answer no. You can pass `-Fingerprint` (for example copied with **Copy fingerprint**) to have the script check it automatically; a mismatch aborts before anything is sent.
+2. Asks you to confirm it matches the tray fingerprint. Nothing is sent if you answer no. You can pass `-Fingerprint` (for example copied from the pairing panel) to have the script check it automatically; a mismatch aborts before anything is sent.
 3. Prompts for the one-time code (or pass `-Code ABCD-EFGH`).
 4. Calls `POST /api/pair` over a connection that only accepts the pinned fingerprint.
 5. Stores the issued token and pinned fingerprint in **Windows Credential Manager** as a generic credential named `Deckhand CLI|<server URL>` for the current Windows user. The token is never printed or written to a file.
@@ -551,7 +548,7 @@ The script reads the stored credential and checks the server's offered certifica
 
 - If the fingerprint changed or does not match the pin, the script refuses, sends nothing and tells you to re-pair with `-Pair`.
 - If the server answers `401`, the script refuses, does not retry or re-pair automatically, and tells you the token was revoked or invalid and to use `-Pair`.
-- `-Pair` (or supplying `-Code`) forces a fresh pairing flow and replaces the stored credential after it succeeds. Re-pairing creates a new device entry on the PC; revoke the old one in **Devices...** if needed.
+- `-Pair` (or supplying `-Code`) forces a fresh pairing flow and replaces the stored credential after it succeeds. Re-pairing creates a new device entry on the PC; revoke the old one in the **Devices** page if needed.
 - If you cancel or mismatch the fingerprint, the existing credential is left untouched.
 
 ### Actions
@@ -580,7 +577,7 @@ pwsh .\scripts\try-api.ps1 close discord
 pwsh .\scripts\try-api.ps1 forget
 ```
 
-The script pairs as `Deckhand CLI (<COMPUTERNAME>)` by default; override with `-DeviceName`. The new device appears in **Devices...** in the tray, where you can revoke it. Calling the API from this PC over loopback does not require a firewall rule.
+The script pairs as `Deckhand CLI (<COMPUTERNAME>)` by default; override with `-DeviceName`. The new device appears in **Devices** in the Deckhand window, where you can revoke it. Calling the API from this PC over loopback does not require a firewall rule.
 
 ## Manual real-app test checklist
 
@@ -601,7 +598,7 @@ For milestone 3 verification on a real device, use **only OBS** for real launch/
    - For OBS, make sure nothing is recording or streaming first. Run `close obs` with its main window open: expect `closed` (normal OBS exit) or `stillRunning` if a window/dialog remains; verify the agent never terminates it.
    - Run `force-close obs`: expect HTTP 403 / `force_close_not_allowed`, and OBS stays running. This is enforced even if you edit `apps.json`.
    - Only when you intentionally want to discard state: run `force-close` on a running Claude/WhatsApp/Discord and verify the app processes are gone and `list` reports `running: false`.
-5. Revoke the `Deckhand CLI` device in the tray **Devices...**, then run `list`: expect the script to report HTTP 401 and tell you to re-pair with `-Pair`. Run `forget` and confirm it removes the stored credential. Re-pair with `-Pair` and confirm a new token works; revoke any leftover old `Deckhand CLI` device entry if you don't need it.
+5. Revoke the `Deckhand CLI` device on the **Devices** page, then run `list`: expect the script to report HTTP 401 and tell you to re-pair with `-Pair`. Run `forget` and confirm it removes the stored credential. Re-pair with `-Pair` and confirm a new token works; revoke any leftover old `Deckhand CLI` device entry if you don't need it.
 6. Restart the agent and confirm `apps.json` is reused (no duplicate config or OBS warning) and existing device tokens still work while the certificate stays the same.
 
 ## Android app
@@ -641,10 +638,10 @@ Run this after installing the debug APK on the device (use `adb -s <serial>`). *
 
 1. Make sure the phone and PC are on the same private home network, the PC network profile is **Private**, the Release agent is running, and the firewall rule (see below) allows TCP `47470` only on Private/LocalSubnet. Test `Get-NetConnectionProfile` on the PC first.
 2. Open the app with no saved session: it opens the pairing screen. Verify invalid address/code messages are clear; verify the fingerprint appears only after **Fetch certificate**, that cancelling sends nothing, and that rotating on the confirmation screen keeps the pending fingerprint (no code is sent until you confirm).
-3. Open **Pair a device...** in the tray, enter the LAN IP, code and device name on the phone, fetch the certificate and confirm the fingerprint matches the tray. Confirm pairing succeeds; the device appears in **Devices...**. Verify the app shows the app list and that `obs` shows `gracefulOnly` with **no Force close** button; Claude/WhatsApp/Discord show read-only state and buttons without being launched or closed.
+3. Open **Pair a device...** in the tray, enter the LAN IP, code and device name on the phone, fetch the certificate and confirm the fingerprint matches the tray. Confirm pairing succeeds; the device appears in the **Devices** page. Verify the app shows the app list and that `obs` shows `gracefulOnly` with **no Force close** button; Claude/WhatsApp/Discord show read-only state and buttons without being launched or closed.
 4. Rotate the phone on the main screen and during an in-progress action/confirmation; confirm no duplicate requests are sent (server log or device list) and the UI recovers with correct busy/state. Rotate during pairing observation/confirmation and confirm pairing is not duplicated or lost.
 5. Use **Refresh** to reload the list; stop the agent and tap **Refresh** to see the clear connection-refused message; start it again and confirm **Refresh** recovers. If OBS is installed and stopped, tap **Launch** for OBS (only OBS) and confirm the PC opens it; tap **Close** for OBS, verify the confirmation dialog mentions recording/streaming, cancel once and then confirm when nothing is recording. Confirm ordinary close never force-terminates OBS, and **Force close** is never offered for OBS.
-6. Use **Connection** to change e.g. between the PC's LAN IP and hostname (same certificate): the list still loads and no re-pairing is needed. Point it at an unreachable address/port and confirm clear errors; then restore the correct address. Revoke the device in the tray **Devices...**, tap **Refresh**, and confirm the app reports the token is revoked and asks you to pair again with **Pair again** on the Connection screen.
+6. Use **Connection** to change e.g. between the PC's LAN IP and hostname (same certificate): the list still loads and no re-pairing is needed. Point it at an unreachable address/port and confirm clear errors; then restore the correct address. Revoke the device on the **Devices** page, tap **Refresh**, and confirm the app reports the token is revoked and asks you to pair again with **Pair again** on the Connection screen.
 7. Confirm the app does not poll in the background: leave it on another screen or press Home, watch PC/server activity (or Wi-Fi/data usage), and verify no repeated requests until you return/refresh. Check that the token never appears in logcat (`adb -s <serial> logcat`) or in saved app data in plaintext.
 
 ### OBS deck verification checklist

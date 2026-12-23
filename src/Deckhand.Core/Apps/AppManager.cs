@@ -51,6 +51,9 @@ public sealed class AppManager
         _apps = copy;
     }
 
+    public AppDefinition? Find(string id) =>
+        _apps.FirstOrDefault(app => string.Equals(app.Id, id, StringComparison.Ordinal));
+
     public IReadOnlyList<AppSummary> GetApps() =>
         _apps.Select(app => new AppSummary(
             app.Id,

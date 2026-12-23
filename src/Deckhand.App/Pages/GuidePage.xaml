@@ -1,0 +1,38 @@
+<Page x:Class="Deckhand.App.Pages.GuidePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer>
+        <StackPanel Padding="28,28" Spacing="8">
+            <TextBlock x:Uid="GuideTitle" Style="{StaticResource PageTitle}" />
+            <TextBlock x:Uid="GuideIntro" Style="{StaticResource Caption}" />
+            <Grid Style="{StaticResource Card}" Margin="0,12,0,0">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <FontIcon x:Name="PairIcon" Glyph="&#xE8EA;" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock x:Uid="GuidePairTitle" FontWeight="SemiBold" />
+                    <TextBlock x:Uid="GuidePairHint" Style="{StaticResource Caption}" />
+                </StackPanel>
+                <Button x:Uid="GuidePair" Grid.Column="2" Tag="pair" Click="OnStep" />
+            </Grid>
+            <Grid Style="{StaticResource Card}">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <FontIcon x:Name="ObsIcon" Glyph="&#xE7C8;" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock x:Uid="GuideObsTitle" FontWeight="SemiBold" />
+                    <TextBlock x:Uid="GuideObsHint" Style="{StaticResource Caption}" />
+                </StackPanel>
+                <Button x:Uid="GuideObs" Grid.Column="2" Tag="settings" Click="OnStep" />
+            </Grid>
+            <Grid Style="{StaticResource Card}">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <FontIcon x:Name="AppsIcon" Glyph="&#xE71D;" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock x:Uid="GuideAppsTitle" FontWeight="SemiBold" />
+                    <TextBlock x:Uid="GuideAppsHint" Style="{StaticResource Caption}" />
+                </StackPanel>
+                <Button x:Uid="GuideApps" Grid.Column="2" Tag="apps" Click="OnStep" />
+            </Grid>
+            <Button x:Uid="GuideDone" HorizontalAlignment="Right" Margin="0,12,0,0" Style="{ThemeResource AccentButtonStyle}" Click="OnDone" />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

@@ -3,6 +3,7 @@ using Deckhand.Api;
 using Deckhand.Core.Apps;
 using Deckhand.Core.Certificates;
 using Deckhand.Core.Configuration;
+using Deckhand.Core.Control;
 using Deckhand.Core.Devices;
 using Deckhand.Core.Monitoring;
 using Deckhand.Core.Network;
@@ -19,36 +20,42 @@ internal static class Program
 {
     private const string SingleInstanceMutexName = @"Local\Deckhand.Agent.SingleInstance";
 
+    private static bool _restart;
+
     [STAThread]
     private static void Main()
     {
-        using var mutex = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out var isFirstInstance);
-        if (!isFirstInstance)
+        using (var mutex = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out var isFirstInstance))
         {
-            MessageBox.Show(
-                "Deckhand is already running in the notification area.",
-                "Deckhand",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information);
-            return;
+            if (!isFirstInstance)
+            {
+                // Starting Deckhand again means "show me the window".
+                TrayApplicationContext.Open("status");
+                return;
+            }
+
+            try
+            {
+                ApplicationConfiguration.Initialize();
+                Run();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.Get("StartFailed"), ex.Message),
+                    "Deckhand",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                mutex.ReleaseMutex();
+            }
         }
 
-        try
+        if (_restart)
         {
-            ApplicationConfiguration.Initialize();
-            Run();
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(
-                $"Deckhand could not start.\n\n{ex.Message}",
-                "Deckhand",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
-        }
-        finally
-        {
-            mutex.ReleaseMutex();
+            using var process = System.Diagnostics.Process.Start(Environment.ProcessPath!);
         }
     }
 
@@ -94,6 +101,8 @@ internal static class Program
             () => winget.GetState().Phase == WingetPhase.Upgrading,
             timeProvider);
         var streamModeStore = new StreamModeStore(paths.StreamModeFile);
+        var obsDeck = new ObsDeckStore(paths.ObsDeckFile);
+        var icons = new AppIconService(Path.Combine(paths.RootDirectory, "icons"));
 
         var server = DeckhandServer.Create(new DeckhandServerOptions
         {
@@ -103,7 +112,8 @@ internal static class Program
             Pairing = pairing,
             RateLimiter = rateLimiter,
             Apps = apps,
-            ObsDeck = new ObsDeckStore(paths.ObsDeckFile),
+            ObsDeck = obsDeck,
+            Icons = id => apps.Find(id) is { } app ? icons.Get(app) : null,
             Obs = obs,
             Monitor = monitor,
             Power = power,
@@ -114,32 +124,62 @@ internal static class Program
             TimeProvider = timeProvider,
         });
 
+        TrayApplicationContext? tray = null;
+        var platform = new WindowsControlPlatform(icons, () => tray?.InvokeOnUi(() =>
+        {
+            _restart = true;
+            tray.ExitThread();
+        }));
+        var control = new ControlService(new ControlServiceOptions
+        {
+            Platform = platform,
+            Settings = settingsStore,
+            Devices = devices,
+            Pairing = pairing,
+            Fingerprint = Fingerprint.ComputeSha256Hex(certificate),
+            AppsStore = appsStore,
+            Apps = apps,
+            Obs = obs,
+            ObsSettings = obsSettings,
+            ObsDeck = obsDeck,
+            StreamMode = streamModeStore,
+            TimeProvider = timeProvider,
+        });
+        var controlServer = new ControlServer(control.HandleAsync);
+
         try
         {
-            server.StartAsync().GetAwaiter().GetResult();
-            if (appsLoad.Warnings.Count > 0)
+            // A busy port must not leave the user without an icon to tell them why.
+            try
             {
-                MessageBox.Show(
-                    string.Join(Environment.NewLine + Environment.NewLine, appsLoad.Warnings),
-                    "Deckhand",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+                server.StartAsync().GetAwaiter().GetResult();
+            }
+            catch (IOException ex)
+            {
+                platform.ServerError = ex.Message;
             }
 
-            using var tray = new TrayApplicationContext(
-                settings.Port,
-                certificate,
-                devices,
-                pairing,
-                obsSettings,
-                obs,
-                apps,
-                streamModeStore,
-                power);
-            Application.Run(tray);
+            controlServer.Start();
+            using (tray = new TrayApplicationContext(power, control))
+            {
+                if (!settingsStore.Load().GuideCompleted)
+                {
+                    if (devices.ListDevices().Count == 0)
+                    {
+                        TrayApplicationContext.Open("guide");
+                    }
+                    else
+                    {
+                        settingsStore.Save(settingsStore.Load() with { GuideCompleted = true });
+                    }
+                }
+
+                Application.Run(tray);
+            }
         }
         finally
         {
+            controlServer.DisposeAsync().AsTask().GetAwaiter().GetResult();
             // Exiting the agent also calls off a pending restart or shutdown.
             power.Cancel();
             server.StopAsync(TimeSpan.FromSeconds(3)).GetAwaiter().GetResult();

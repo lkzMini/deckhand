@@ -31,6 +31,9 @@ public sealed class DeckhandServerOptions
 
     public required ObsDeckStore ObsDeck { get; init; }
 
+    /// <summary>PNG icon of an app id, or null when it has none. Optional.</summary>
+    public Func<string, AppIcon?> Icons { get; init; } = _ => null;
+
     public required ObsService Obs { get; init; }
 
     public required MonitorService Monitor { get; init; }

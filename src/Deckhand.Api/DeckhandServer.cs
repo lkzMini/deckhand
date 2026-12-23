@@ -87,6 +87,7 @@ public sealed class DeckhandServer : IAsyncDisposable
         app.MapPost("/api/pair", HandlePair);
         app.MapGet("/api/status", HandleStatus).RequireAuthorization();
         app.MapGet("/api/apps", HandleListApps).RequireAuthorization();
+        app.MapGet("/api/apps/{id}/icon", HandleAppIcon).RequireAuthorization();
         app.MapPost("/api/apps/{id}/launch", HandleLaunchApp).RequireAuthorization();
         app.MapPost("/api/apps/{id}/close", HandleCloseApp).RequireAuthorization();
         app.MapPost("/api/apps/{id}/force-close", HandleForceCloseApp).RequireAuthorization();
@@ -184,10 +185,17 @@ public sealed class DeckhandServer : IAsyncDisposable
                     AppKind.Obs => "obs",
                     AppKind.Action => "action",
                     _ => "app",
-                }))
+                },
+                options.Icons(app.Id)?.Version))
             .ToList();
         return Results.Json(new AppsResponse(apps), statusCode: StatusCodes.Status200OK);
     }
+
+    /// <summary>Only ids of the local list reach the icon provider.</summary>
+    private static IResult HandleAppIcon(string id, DeckhandServerOptions options) =>
+        options.Apps.Find(id) is not null && options.Icons(id) is { } icon
+            ? Results.Bytes(icon.Png, "image/png")
+            : Error(StatusCodes.Status404NotFound, "app_not_found", "That app has no icon.");
 
     private static async Task<IResult> HandleLaunchApp(
         string id,

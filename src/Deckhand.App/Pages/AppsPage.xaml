@@ -1,0 +1,65 @@
+<Page x:Class="Deckhand.App.Pages.AppsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Deckhand.App.Pages">
+    <Grid Padding="28,20" RowSpacing="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock x:Uid="AppsTitle" Style="{StaticResource PageTitle}" />
+                <TextBlock x:Uid="AppsHint" Style="{StaticResource Caption}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                <DropDownButton x:Uid="AddButton">
+                    <DropDownButton.Flyout>
+                        <MenuFlyout>
+                            <MenuFlyoutItem x:Uid="AddProgram" Click="OnAddProgram" />
+                            <MenuFlyoutItem x:Uid="AddFolder" Click="OnAddFolder" />
+                            <MenuFlyoutItem x:Uid="AddLink" Click="OnAddLink" />
+                        </MenuFlyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+                <Button x:Uid="ChooseApps" Style="{ThemeResource AccentButtonStyle}" Click="OnChoose" />
+            </StackPanel>
+        </Grid>
+        <ProgressBar x:Name="Busy" Grid.Row="1" IsIndeterminate="True" Visibility="Collapsed" />
+        <TextBlock x:Name="Empty" x:Uid="AppsEmpty" Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center"
+            TextAlignment="Center" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Visibility="Collapsed" />
+        <ListView x:Name="List" Grid.Row="2" SelectionMode="None" CanReorderItems="True" AllowDrop="True"
+            CanDragItems="True" ItemContainerStyle="{StaticResource Stretched}" DragItemsCompleted="OnReordered">
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="local:AppRow">
+                    <Grid Style="{StaticResource Card}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="36" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Glyph="&#xE700;" Foreground="{StaticResource MutedBrush}" FontSize="14" />
+                        <Grid Grid.Column="1" Width="36" Height="36">
+                            <FontIcon Glyph="{x:Bind Glyph}" />
+                            <Image Source="{x:Bind Icon, Mode=OneWay}" />
+                        </Grid>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                            <TextBlock Text="{x:Bind Name}" FontWeight="SemiBold" />
+                            <TextBlock Text="{x:Bind Detail}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Button x:Uid="Edit" Tag="{x:Bind}" Click="OnEdit" />
+                            <Button x:Uid="Remove" Tag="{x:Bind}" Click="OnRemove" />
+                        </StackPanel>
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+    </Grid>
+</Page>

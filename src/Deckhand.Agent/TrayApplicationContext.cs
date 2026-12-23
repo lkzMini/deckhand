@@ -1,125 +1,151 @@
 using System.Runtime.InteropServices;
-using System.Security.Cryptography.X509Certificates;
-using System.Windows.Forms;
-using Deckhand.Core.Apps;
-using Deckhand.Core.Devices;
-using Deckhand.Core.Obs;
-using Deckhand.Core.Pairing;
+using System.Diagnostics;
+using System.Drawing.Drawing2D;
+using Deckhand.Core.Control;
 using Deckhand.Core.Power;
-using Deckhand.Core.StreamMode;
 using PowerState = Deckhand.Core.Power.PowerState;
 
 namespace Deckhand.Agent;
 
+/// <summary>The notification area icon. Everything else is in the Deckhand window, a separate process.</summary>
 internal sealed class TrayApplicationContext : ApplicationContext
 {
-    private readonly NotifyIcon _notifyIcon;
-    private readonly Icon _icon;
-    private readonly ContextMenuStrip _menu;
-    private readonly int _port;
-    private readonly X509Certificate2 _certificate;
-    private readonly DeviceStore _devices;
-    private readonly PairingService _pairing;
-    private readonly ObsSettingsStore _obsSettings;
-    private readonly ObsService _obs;
-    private readonly AppManager _apps;
-    private readonly StreamModeStore _streamMode;
-    private readonly PowerService _power;
-    private readonly ToolStripMenuItem _cancelPowerItem;
-    private readonly ToolStripMenuItem _startupItem;
+    private const int StatusIntervalMilliseconds = 30_000;
 
-    public TrayApplicationContext(
-        int port,
-        X509Certificate2 certificate,
-        DeviceStore devices,
-        PairingService pairing,
-        ObsSettingsStore obsSettings,
-        ObsService obs,
-        AppManager apps,
-        StreamModeStore streamMode,
-        PowerService power)
+    private readonly NotifyIcon _notifyIcon;
+    private readonly ContextMenuStrip _menu;
+    private readonly PowerService _power;
+    private readonly ControlService _control;
+    private readonly ToolStripMenuItem _cancelPowerItem;
+    private readonly Dictionary<CheckSeverity, Icon> _icons;
+    private readonly Icon _startingIcon;
+    private readonly System.Windows.Forms.Timer _timer = new() { Interval = StatusIntervalMilliseconds };
+    private CheckSeverity _severity = CheckSeverity.Ok;
+    private bool _checking;
+
+    public TrayApplicationContext(PowerService power, ControlService control)
     {
-        _port = port;
-        _certificate = certificate;
-        _devices = devices;
-        _pairing = pairing;
-        _obsSettings = obsSettings;
-        _obs = obs;
-        _apps = apps;
-        _streamMode = streamMode;
         _power = power;
+        _control = control;
+        _icons = new()
+        {
+            [CheckSeverity.Ok] = IconFactory.CreateTrayIcon(Color.FromArgb(62, 207, 142)),
+            [CheckSeverity.Info] = IconFactory.CreateTrayIcon(Color.FromArgb(62, 207, 142)),
+            [CheckSeverity.Warning] = IconFactory.CreateTrayIcon(Color.FromArgb(245, 185, 66)),
+            [CheckSeverity.Error] = IconFactory.CreateTrayIcon(Color.FromArgb(240, 86, 106)),
+        };
+        _startingIcon = IconFactory.CreateTrayIcon(Color.FromArgb(102, 111, 128));
 
         _menu = new ContextMenuStrip();
-        var header = new ToolStripMenuItem($"Deckhand - listening on port {port}")
-        {
-            Enabled = false,
-        };
-        _menu.Items.Add(header);
+        _menu.Items.Add(new ToolStripMenuItem(Strings.Get("MenuOpen"), null, (_, _) => Open("status")));
+        _menu.Items.Add(new ToolStripMenuItem(Strings.Get("MenuPair"), null, (_, _) => Open("pair")));
         _cancelPowerItem = new ToolStripMenuItem(string.Empty, null, (_, _) => _power.Cancel()) { Visible = false };
         _menu.Items.Add(_cancelPowerItem);
         _menu.Items.Add(new ToolStripSeparator());
-        _menu.Items.Add(new ToolStripMenuItem("Pair a device...", null, (_, _) => ShowPairingDialog()));
-        _menu.Items.Add(new ToolStripMenuItem("Devices...", null, (_, _) => ShowDevicesDialog()));
-        _menu.Items.Add(new ToolStripMenuItem("OBS connection...", null, (_, _) => ShowObsDialog()));
-        _menu.Items.Add(new ToolStripMenuItem("Stream mode...", null, (_, _) => ShowStreamModeDialog()));
-        _menu.Items.Add(new ToolStripSeparator());
-        _startupItem = new ToolStripMenuItem("Start with Windows", null, (_, _) => ToggleStartup());
-        _menu.Items.Add(_startupItem);
-        _menu.Opening += (_, _) => _startupItem.Checked = StartupRegistration.IsEnabled();
-        _menu.Items.Add(new ToolStripMenuItem("Exit", null, (_, _) => ExitApplication()));
+        _menu.Items.Add(new ToolStripMenuItem(Strings.Get("MenuExit"), null, (_, _) => ExitApplication()));
 
-        _icon = IconFactory.CreateTrayIcon();
         _notifyIcon = new NotifyIcon
         {
-            Icon = _icon,
-            Text = $"Deckhand - port {port}",
+            Icon = _startingIcon,
+            Text = Strings.Get("TrayStarting"),
             ContextMenuStrip = _menu,
             Visible = true,
         };
-        _notifyIcon.DoubleClick += (_, _) => ShowPairingDialog();
+        _notifyIcon.MouseClick += (_, args) =>
+        {
+            if (args.Button == MouseButtons.Left)
+            {
+                Open("status");
+            }
+        };
+        _notifyIcon.BalloonTipClicked += (_, _) => Open("status");
 
-        // Power changes arrive on background threads; the handle lets them reach this one.
+        // Background threads reach this one through the menu handle.
         _ = _menu.Handle;
         _power.Changed += OnPowerChanged;
+        _timer.Tick += async (_, _) => await RefreshAsync();
+        _timer.Start();
+        _ = _menu.BeginInvoke(async () => await RefreshAsync());
     }
 
-    private void ShowPairingDialog()
+    /// <summary>Opens the window at a page. A window that is already open brings itself forward.</summary>
+    public static void Open(string page)
     {
-        using var dialog = new PairingDialog(_port, _certificate, _pairing);
-        dialog.ShowDialog();
-    }
-
-    private void ShowDevicesDialog()
-    {
-        using var dialog = new DevicesDialog(_devices);
-        dialog.ShowDialog();
-    }
-
-    private void ShowObsDialog()
-    {
-        using var dialog = new ObsDialog(_obsSettings, _obs);
-        dialog.ShowDialog();
-    }
-
-    private void ShowStreamModeDialog()
-    {
-        using var dialog = new StreamModeDialog(_streamMode, _apps, _obs);
-        dialog.ShowDialog();
-    }
-
-    private void ToggleStartup()
-    {
+        var executable = Path.Combine(AppContext.BaseDirectory, "app", "Deckhand.App.exe");
         try
         {
-            StartupRegistration.SetEnabled(!StartupRegistration.IsEnabled());
+            using var process = Process.Start(new ProcessStartInfo
+            {
+                FileName = executable,
+                ArgumentList = { "--page", page },
+                UseShellExecute = false,
+            });
         }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or FileNotFoundException)
         {
             MessageBox.Show(
-                "Windows did not allow changing the startup setting.",
+                string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.Get("WindowMissing"), executable),
                 "Deckhand",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Warning);
+        }
+    }
+
+    public void InvokeOnUi(Action action) => _menu.BeginInvoke(action);
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _power.Changed -= OnPowerChanged;
+            _timer.Dispose();
+            _notifyIcon.Visible = false;
+            _notifyIcon.Dispose();
+            _menu.Dispose();
+            _startingIcon.Dispose();
+            foreach (var icon in _icons.Values)
+            {
+                icon.Dispose();
+            }
+        }
+
+        base.Dispose(disposing);
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (_checking)
+        {
+            return;
+        }
+
+        _checking = true;
+        try
+        {
+            var status = await Task.Run(() => _control.GetStatusAsync());
+            var text = Strings.Get(status.Overall switch
+            {
+                CheckSeverity.Error => "TrayError",
+                CheckSeverity.Warning => "TrayWarning",
+                _ => "TrayOk",
+            });
+            _notifyIcon.Icon = _icons[status.Overall];
+            _notifyIcon.Text = text;
+            if (status.Overall > _severity && status.Overall >= CheckSeverity.Warning)
+            {
+                _notifyIcon.ShowBalloonTip(10_000, "Deckhand", text, ToolTipIcon.Warning);
+            }
+
+            _severity = status.Overall;
+        }
+        catch (Exception)
+        {
+            _notifyIcon.Icon = _icons[CheckSeverity.Error];
+            _notifyIcon.Text = Strings.Get("TrayError");
+        }
+        finally
+        {
+            _checking = false;
         }
     }
 
@@ -137,24 +163,22 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private void ShowPowerState(PowerState state)
     {
-        var name = state.Pending?.Action switch
-        {
-            PowerAction.Restart => "restart",
-            PowerAction.ShutDown => "shutdown",
-            _ => null,
-        };
-        _cancelPowerItem.Visible = name is not null;
-        if (name is null)
+        var restart = state.Pending?.Action == PowerAction.Restart;
+        var pending = restart || state.Pending?.Action == PowerAction.ShutDown;
+        _cancelPowerItem.Visible = pending;
+        if (!pending)
         {
             return;
         }
 
-        _cancelPowerItem.Text = $"Cancel {name}";
+        _cancelPowerItem.Text = Strings.Get(restart ? "MenuCancelRestart" : "MenuCancelShutdown");
         _notifyIcon.ShowBalloonTip(
             10_000,
             "Deckhand",
-            $"A phone asked for a {name}. It starts in {PowerService.CancelWindow.TotalSeconds:0} seconds. "
-                + "To stop it, right-click the Deckhand icon and choose Cancel.",
+            string.Format(
+                System.Globalization.CultureInfo.CurrentCulture,
+                Strings.Get(restart ? "BalloonRestart" : "BalloonShutdown"),
+                (int)PowerService.CancelWindow.TotalSeconds),
             ToolTipIcon.Warning);
     }
 
@@ -163,47 +187,32 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _notifyIcon.Visible = false;
         ExitThread();
     }
-
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            _power.Changed -= OnPowerChanged;
-            _notifyIcon.Visible = false;
-            _notifyIcon.Dispose();
-            _icon.Dispose();
-            _menu.Dispose();
-        }
-
-        base.Dispose(disposing);
-    }
 }
 
+/// <summary>Draws the Deckhand mark (four tiles) with a state dot.</summary>
 internal static class IconFactory
 {
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool DestroyIcon(IntPtr hIcon);
 
-    public static Icon CreateTrayIcon()
+    public static Icon CreateTrayIcon(Color state)
     {
         using var bitmap = new Bitmap(32, 32);
         using (var graphics = Graphics.FromImage(bitmap))
         {
-            graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
             graphics.Clear(Color.Transparent);
-
-            using var background = new SolidBrush(Color.FromArgb(15, 92, 130));
-            graphics.FillEllipse(background, 1, 1, 30, 30);
-
-            using var font = new Font("Segoe UI", 18f, FontStyle.Bold, GraphicsUnit.Pixel);
-            using var format = new StringFormat
+            using var tile = new SolidBrush(Color.FromArgb(91, 140, 255));
+            foreach (var (x, y) in new[] { (1, 1), (17, 1), (1, 17), (17, 17) })
             {
-                Alignment = StringAlignment.Center,
-                LineAlignment = StringAlignment.Center,
-            };
-            graphics.DrawString("D", font, Brushes.White, new RectangleF(0, 0, 32, 32), format);
+                graphics.FillRectangle(tile, x, y, 13, 13);
+            }
+
+            using var ring = new SolidBrush(Color.FromArgb(15, 17, 21));
+            using var dot = new SolidBrush(state);
+            graphics.FillEllipse(ring, 14, 14, 18, 18);
+            graphics.FillEllipse(dot, 16, 16, 14, 14);
         }
 
         var handle = bitmap.GetHicon();

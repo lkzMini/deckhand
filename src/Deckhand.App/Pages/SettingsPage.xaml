@@ -1,0 +1,53 @@
+<Page x:Class="Deckhand.App.Pages.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer>
+        <StackPanel Padding="28,20" Spacing="8">
+            <TextBlock x:Uid="SettingsTitle" Style="{StaticResource PageTitle}" />
+            <Grid Style="{StaticResource Card}">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Uid="StartupTitle" FontWeight="SemiBold" />
+                    <TextBlock x:Uid="StartupHint" Style="{StaticResource Caption}" />
+                </StackPanel>
+                <ToggleSwitch x:Name="Startup" Grid.Column="1" MinWidth="0" Toggled="OnStartup" />
+            </Grid>
+            <Grid Style="{StaticResource Card}">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Uid="ObsTitle" FontWeight="SemiBold" />
+                    <TextBlock x:Name="ObsState" Style="{StaticResource Caption}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button x:Uid="SetPassword" Click="OnSetPassword" />
+                    <Button x:Name="Forget" x:Uid="ForgetPassword" Click="OnForgetPassword" />
+                    <Button x:Uid="Test" Click="OnTest" />
+                </StackPanel>
+            </Grid>
+            <Grid Style="{StaticResource Card}">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Uid="SensorTitle" FontWeight="SemiBold" />
+                    <TextBlock x:Uid="SensorHint" Style="{StaticResource Caption}" />
+                </StackPanel>
+                <Button x:Uid="HowToInstall" Grid.Column="1" VerticalAlignment="Center" Click="OnSensorHelp" />
+            </Grid>
+            <Grid Style="{StaticResource Card}">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Uid="PortTitle" FontWeight="SemiBold" />
+                    <TextBlock x:Name="PortState" Style="{StaticResource Caption}" />
+                </StackPanel>
+                <Button x:Uid="ChangePort" Grid.Column="1" VerticalAlignment="Center" Click="OnChangePort" />
+            </Grid>
+            <Grid Style="{StaticResource Card}">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Uid="GuideCardTitle" FontWeight="SemiBold" />
+                    <TextBlock x:Uid="GuideCardHint" Style="{StaticResource Caption}" />
+                </StackPanel>
+                <Button x:Uid="OpenGuide" Grid.Column="1" VerticalAlignment="Center" Click="OnGuide" />
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

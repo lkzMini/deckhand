@@ -127,3 +127,6 @@ public sealed class AppOperationException : Exception
 
     public string ErrorCode { get; }
 }
+
+/// <param name="Version">Changes whenever the image changes, so devices can cache it.</param>
+public sealed record AppIcon(string Version, byte[] Png);

@@ -491,6 +491,7 @@ internal sealed class ApiTestHost : IAsyncDisposable
             Pairing = Pairing,
             RateLimiter = RateLimiter,
             Apps = AppManager,
+            Icons = id => id == "obs" ? new AppIcon("v1", [1, 2, 3]) : null,
             ObsDeck = ObsDeck,
             Obs = Obs,
             Monitor = new MonitorService(Sampler, Gpu, Whea, Sensors, Time, static (_, _) => Task.CompletedTask),

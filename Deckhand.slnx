@@ -2,6 +2,9 @@
   <Folder Name="/src/">
     <Project Path="src/Deckhand.Agent/Deckhand.Agent.csproj" />
     <Project Path="src/Deckhand.Api/Deckhand.Api.csproj" />
+    <Project Path="src/Deckhand.App/Deckhand.App.csproj">
+      <Platform Solution="*|Any CPU" Project="x64" />
+    </Project>
     <Project Path="src/Deckhand.Core/Deckhand.Core.csproj" />
     <Project Path="src/Deckhand.SensorService/Deckhand.SensorService.csproj" />
   </Folder>

@@ -25,8 +25,8 @@ four-tab Android app). Talk to the user in Spanish; no subagents; keep output sh
 ## Phases
 
 1. [x] Audio fix and data model
-2. [x] Design proposal in `design/` (`python design/mockups.py`). **Waiting for user approval; do not start phase 3 before it.**
-3. [ ] PC app
+2. [x] Design proposal in `design/` (`python design/mockups.py`). Approved by the user.
+3. [x] PC app
 4. [ ] Android app
 5. [ ] Polish
 
@@ -35,8 +35,8 @@ four-tab Android app). Talk to the user in Spanish; no subagents; keep output sh
 - Phase 1: audio list now matches the OBS mixer (verified on a portable OBS 33.0.3 copy). `apps.json` v2 with
   `Command`/`Folder`/`Url` actions, `AppManager.Replace` for live edits, `obsdeck.json` + `ObsDeckStore`
   (no editor yet, phase 3), `GET /api/apps` items have `kind`, `GET /api/obs` has `actions`.
-- User's `apps.json`: Claude, WhatsApp, Discord removed (backup `apps.json.before-cleanup.bak`). The running
-  Release agent is the old build and keeps the old list until restarted.
-- Phase 3 still needs: icon endpoint, installed-app scan, editors for apps and deck.
+- User's `apps.json`: Claude, WhatsApp, Discord removed (backup `apps.json.before-cleanup.bak`).
+- Phase 3: WinUI app in `src/Deckhand.App`, control pipe, icon endpoint `GET /api/apps/{id}/icon`
+  (`iconVersion` in the list). The user allows closing and reopening the Deckhand agent/window as needed.
 - Phase 4 must reload apps/deck each time a screen starts.
 - Known limit: a webcam source without a microphone may still be listed (hide it in the deck editor).

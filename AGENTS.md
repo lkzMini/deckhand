@@ -81,12 +81,14 @@ Milestones are done; the current work turns Deckhand into a finished product. Se
 - Error JSON: `{ "error": "...", "message": "..." }`; rate limited adds `retryAfterSeconds`. Do not distinguish wrong vs expired vs invalidated code in HTTP responses (always `401 invalid_code`).
 - Unknown routes return 404; HTTP requests to the HTTPS port fail at TLS.
 
-### Tray UI
+### Tray and window
 
-- Menu: **Pair a device...**, **Devices...**, **Exit**; double-click icon opens pairing.
-- Pairing dialog shows LAN URLs (`https://<ip>:<port>`), local loopback URL, live code with countdown, failed-attempt count, multiline fingerprint, copy code/fingerprint, **New code**, **Close**. It polls `PairingService.GetSnapshot()` (state: None/Active/Expired/Invalidated/Consumed).
-- Devices dialog lists name, paired time, last used (updates persisted at most once per minute) and supports confirmed revocation.
-- `scripts/try-api.ps1` must pin the certificate fingerprint before sending the code/token, support `-Fingerprint` and interactive comparison, and never print the token. Works in PowerShell 7 and Windows PowerShell 5.1.
+- Tray menu: **Open Deckhand**, **Pair a device...**, **Exit** (plus cancel for a pending power action). Icon color follows `StatusEvaluator`. A failing status probe means "unknown"; it must never crash the agent.
+- `Deckhand.App` (WinUI 3, unpackaged) is a separate process, copied to `app\` next to the agent so the agent exe path (and firewall rule) never changes. It is single-instance and takes `--page status|apps|deck|devices|settings|pair|guide`.
+- The agent is the only writer of state. The app uses the current-user-only named pipe `Deckhand.Control.<SID>` (`ControlChannel`, fixed operations in `ControlOps`); paths, arguments and URLs are configured only there, never through the HTTPS API.
+- The firewall and network profile are only read. The window shows the command; it never runs it.
+- UI strings: `src/Deckhand.App/Strings/en-US/Resources.resw` and `src/Deckhand.Agent/Strings.resx`.
+- The pairing panel polls `pairing.get` and cancels the code when closed or left.
 
 ## Milestone 2 design decisions (keep these invariants)
 
@@ -207,6 +209,7 @@ Milestones are done; the current work turns Deckhand into a finished product. Se
 src/Deckhand.Core/
   Apps/             AppDefinition, AppsConfigValidator, AppsConfigStore, DefaultAppsConfig, AppManager, IAppRuntime
   Certificates/     CertificateFactory, CertificateService, Fingerprint, ICertificateStore, WindowsCertificateStore
+  Control/          ControlChannel, ControlService, ControlModels, StatusEvaluator
   Configuration/    AgentPaths, AgentSettings, AgentSettingsStore, AtomicFile
   Devices/          DeviceStore, DeviceInfo
   Network/          NetworkAddresses
@@ -220,7 +223,8 @@ src/Deckhand.Core/
   Pairing/          PairingService, PairingRateLimiter
   Security/         TokenGenerator
 src/Deckhand.Api/   DeckhandServer, ObsEndpoints, MonitorEndpoints, PcEndpoints, WingetEndpoints, DeckhandServerOptions, DeviceTokenAuthenticationHandler, ApiContracts
-src/Deckhand.Agent/ Program, TrayApplicationContext, PairingDialog, DevicesDialog, ObsDialog (+ DialogLayout), IconFactory, WindowsAppRuntime, WindowsObsSupport, WindowsMonitorSources, WindowsPcRuntimes, StreamModeDialog, ObsInstallLocator
+src/Deckhand.Agent/ Program, TrayApplicationContext, IconFactory, WindowsControlPlatform, InstalledAppScanner, AppIconService, WindowsAppRuntime, WindowsObsSupport, WindowsMonitorSources, WindowsPcRuntimes, ObsInstallLocator
+src/Deckhand.App/  WinUI 3 window: MainWindow, Pages/ (Status, Apps, Deck, Devices, Settings, Guide)
 src/Deckhand.SensorService/ Program, ElevatedSensorReader (optional LocalSystem service)
 tests/Deckhand.Tests/
 scripts/try-api.ps1, install-sensor-service.ps1

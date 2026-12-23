@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="NavStatus.Content" xml:space="preserve"><value>Status</value></data>
+  <data name="NavApps.Content" xml:space="preserve"><value>Apps</value></data>
+  <data name="NavDeck.Content" xml:space="preserve"><value>OBS deck</value></data>
+  <data name="NavDevices.Content" xml:space="preserve"><value>Devices</value></data>
+  <data name="NavSettings.Content" xml:space="preserve"><value>Settings</value></data>
+  <data name="StatusTitle.Text" xml:space="preserve"><value>Status</value></data>
+  <data name="PairedDevices.Text" xml:space="preserve"><value>PAIRED DEVICES</value></data>
+  <data name="DevicesTitle.Text" xml:space="preserve"><value>Devices and pairing</value></data>
+  <data name="PairButton.Content" xml:space="preserve"><value>Pair a device</value></data>
+  <data name="AddressLabel.Text" xml:space="preserve"><value>Address</value></data>
+  <data name="FingerprintHint.Text" xml:space="preserve"><value>Check that this fingerprint matches the one on your phone:</value></data>
+  <data name="NewCode.Content" xml:space="preserve"><value>New code</value></data>
+  <data name="ClosePairing.Content" xml:space="preserve"><value>Close</value></data>
+  <data name="NoDevices.Text" xml:space="preserve"><value>No devices yet. Press Pair a device and follow the steps on your phone.</value></data>
+  <data name="Revoke.Content" xml:space="preserve"><value>Revoke</value></data>
+  <data name="AppsTitle.Text" xml:space="preserve"><value>Apps</value></data>
+  <data name="AppsHint.Text" xml:space="preserve"><value>These appear on your devices, in this order. Drag to reorder.</value></data>
+  <data name="AddButton.Content" xml:space="preserve"><value>Add program, folder or link</value></data>
+  <data name="AddProgram.Text" xml:space="preserve"><value>Program...</value></data>
+  <data name="AddFolder.Text" xml:space="preserve"><value>Folder...</value></data>
+  <data name="AddLink.Text" xml:space="preserve"><value>Web link...</value></data>
+  <data name="ChooseApps.Content" xml:space="preserve"><value>Choose installed apps</value></data>
+  <data name="AppsEmpty.Text" xml:space="preserve"><value>No apps yet. Choose installed apps, or add a program, folder or link.</value></data>
+  <data name="Edit.Content" xml:space="preserve"><value>Edit</value></data>
+  <data name="Remove.Content" xml:space="preserve"><value>Remove</value></data>
+  <data name="DeckTitle.Text" xml:space="preserve"><value>OBS deck</value></data>
+  <data name="DeckHint.Text" xml:space="preserve"><value>Drag to reorder, pencil to rename, eye to hide. New OBS items appear by themselves.</value></data>
+  <data name="ScenesHeader.Text" xml:space="preserve"><value>SCENES</value></data>
+  <data name="AudioHeader.Text" xml:space="preserve"><value>AUDIO</value></data>
+  <data name="ActionsHeader.Text" xml:space="preserve"><value>ACTIONS</value></data>
+  <data name="StreamModeSetup.Content" xml:space="preserve"><value>Set up stream mode...</value></data>
+  <data name="Rename.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Rename</value></data>
+  <data name="ShowHide.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Show or hide</value></data>
+  <data name="SettingsTitle.Text" xml:space="preserve"><value>Settings</value></data>
+  <data name="StartupTitle.Text" xml:space="preserve"><value>Start with Windows</value></data>
+  <data name="StartupHint.Text" xml:space="preserve"><value>Deckhand runs in the notification area.</value></data>
+  <data name="ObsTitle.Text" xml:space="preserve"><value>OBS connection</value></data>
+  <data name="SetPassword.Content" xml:space="preserve"><value>Set password</value></data>
+  <data name="ForgetPassword.Content" xml:space="preserve"><value>Forget</value></data>
+  <data name="Test.Content" xml:space="preserve"><value>Test</value></data>
+  <data name="SensorTitle.Text" xml:space="preserve"><value>Sensor service</value></data>
+  <data name="SensorHint.Text" xml:space="preserve"><value>Optional. Adds CPU and drive temperatures; installing it needs an administrator.</value></data>
+  <data name="HowToInstall.Content" xml:space="preserve"><value>How to install</value></data>
+  <data name="PortTitle.Text" xml:space="preserve"><value>Port</value></data>
+  <data name="ChangePort.Content" xml:space="preserve"><value>Change</value></data>
+  <data name="GuideCardTitle.Text" xml:space="preserve"><value>First-run guide</value></data>
+  <data name="GuideCardHint.Text" xml:space="preserve"><value>Pair a device, connect OBS, choose apps.</value></data>
+  <data name="OpenGuide.Content" xml:space="preserve"><value>Open</value></data>
+  <data name="GuideTitle.Text" xml:space="preserve"><value>Welcome to Deckhand</value></data>
+  <data name="GuideIntro.Text" xml:space="preserve"><value>Three short steps. You can do them later.</value></data>
+  <data name="GuidePairTitle.Text" xml:space="preserve"><value>1. Pair a device</value></data>
+  <data name="GuidePairHint.Text" xml:space="preserve"><value>Connect your phone to this PC.</value></data>
+  <data name="GuidePair.Content" xml:space="preserve"><value>Pair</value></data>
+  <data name="GuideObsTitle.Text" xml:space="preserve"><value>2. Connect OBS</value></data>
+  <data name="GuideObsHint.Text" xml:space="preserve"><value>In OBS: Tools &gt; WebSocket Server Settings &gt; Show Connect Info, then paste the password here.</value></data>
+  <data name="GuideObs.Content" xml:space="preserve"><value>Connect</value></data>
+  <data name="GuideAppsTitle.Text" xml:space="preserve"><value>3. Choose apps</value></data>
+  <data name="GuideAppsHint.Text" xml:space="preserve"><value>Pick what your devices can open. Nothing is selected for you.</value></data>
+  <data name="GuideApps.Content" xml:space="preserve"><value>Choose</value></data>
+  <data name="GuideDone.Content" xml:space="preserve"><value>Done</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Fix" xml:space="preserve"><value>Fix</value></data>
+  <data name="Retry" xml:space="preserve"><value>Retry</value></data>
+  <data name="Online" xml:space="preserve"><value>Online</value></data>
+  <data name="Never" xml:space="preserve"><value>never</value></data>
+  <data name="JustNow" xml:space="preserve"><value>just now</value></data>
+  <data name="MinutesAgo" xml:space="preserve"><value>{0} min ago</value></data>
+  <data name="HoursAgo" xml:space="preserve"><value>{0} h ago</value></data>
+  <data name="DaysAgo" xml:space="preserve"><value>{0} days ago</value></data>
+  <data name="DeviceDetail" xml:space="preserve"><value>Paired {0} · Last seen {1}</value></data>
+  <data name="RevokeTitle" xml:space="preserve"><value>Revoke {0}?</value></data>
+  <data name="RevokeMessage" xml:space="preserve"><value>It loses access at once and has to be paired again.</value></data>
+  <data name="ErrorAgent" xml:space="preserve"><value>The Deckhand tray agent is not answering. Start Deckhand again.</value></data>
+  <data name="ErrorNotAnApp" xml:space="preserve"><value>That file is not a program that can be added.</value></data>
+  <data name="ErrorNotObs" xml:space="preserve"><value>Choose obs64.exe in the bin\64bit folder of OBS Studio.</value></data>
+  <data name="ErrorGeneric" xml:space="preserve"><value>That did not work: {0}</value></data>
+  <data name="SummaryOk" xml:space="preserve"><value>Everything is working</value></data>
+  <data name="SummaryProblems" xml:space="preserve"><value>Needs attention: {0}</value></data>
+  <data name="CopyCommand" xml:space="preserve"><value>Copy command</value></data>
+  <data name="OpenNetworkSettings" xml:space="preserve"><value>Open network settings</value></data>
+  <data name="PairDevice" xml:space="preserve"><value>Pair a device</value></data>
+  <data name="PairingEnter" xml:space="preserve"><value>On your phone, enter:</value></data>
+  <data name="PairingDone" xml:space="preserve"><value>Device paired.</value></data>
+  <data name="PairingExpired" xml:space="preserve"><value>The code expired. Create a new one.</value></data>
+  <data name="PairingInvalidated" xml:space="preserve"><value>Too many wrong attempts. Create a new code.</value></data>
+  <data name="NoNetwork" xml:space="preserve"><value>No network connection</value></data>
+  <data name="CodeExpires" xml:space="preserve"><value>Code · expires in {0}:{1:00}</value></data>
+  <data name="CodeFailures" xml:space="preserve"><value>{0} failed attempts</value></data>
+  <data name="KindInstalled" xml:space="preserve"><value>Installed app</value></data>
+  <data name="KindStore" xml:space="preserve"><value>Store app</value></data>
+  <data name="KindFolder" xml:space="preserve"><value>Folder · {0}</value></data>
+  <data name="KindLink" xml:space="preserve"><value>Link · {0}</value></data>
+  <data name="KindCommand" xml:space="preserve"><value>Program · {0}</value></data>
+  <data name="EditTitle" xml:space="preserve"><value>App settings</value></data>
+  <data name="FieldName" xml:space="preserve"><value>Name</value></data>
+  <data name="FieldAddress" xml:space="preserve"><value>Web address (http or https)</value></data>
+  <data name="FieldFolder" xml:space="preserve"><value>Folder</value></data>
+  <data name="FieldProgram" xml:space="preserve"><value>Program (.exe)</value></data>
+  <data name="FieldArguments" xml:space="preserve"><value>Fixed arguments, one per line</value></data>
+  <data name="FieldClosing" xml:space="preserve"><value>When asked to close</value></data>
+  <data name="ClosingExits" xml:space="preserve"><value>It exits</value></data>
+  <data name="ClosingTray" xml:space="preserve"><value>It may stay in the tray</value></data>
+  <data name="AllowForce" xml:space="preserve"><value>Allow force close from devices (unsaved work is lost)</value></data>
+  <data name="ChooseImage" xml:space="preserve"><value>Choose image...</value></data>
+  <data name="DefaultIcon" xml:space="preserve"><value>Default icon</value></data>
+  <data name="PickerTitle" xml:space="preserve"><value>Choose installed apps</value></data>
+  <data name="PickerHint" xml:space="preserve"><value>Tick the ones to show on your devices. Nothing is selected for you.</value></data>
+  <data name="SearchApps" xml:space="preserve"><value>Search {0} apps</value></data>
+  <data name="AddSelected" xml:space="preserve"><value>Add selected</value></data>
+  <data name="NotInObs" xml:space="preserve"><value>Not in OBS right now</value></data>
+  <data name="NotInMixer" xml:space="preserve"><value>Not in the OBS mixer right now</value></data>
+  <data name="RenameTitle" xml:space="preserve"><value>Name for {0}</value></data>
+  <data name="Action_stream" xml:space="preserve"><value>Stream</value></data>
+  <data name="Action_record" xml:space="preserve"><value>Record</value></data>
+  <data name="Action_pause" xml:space="preserve"><value>Pause recording</value></data>
+  <data name="Action_streamMode" xml:space="preserve"><value>Stream mode</value></data>
+  <data name="DeckNoObs" xml:space="preserve"><value>OBS Studio was not found. Point Deckhand to obs64.exe.</value></data>
+  <data name="DeckClosed" xml:space="preserve"><value>OBS is closed. Open it to arrange scenes and audio.</value></data>
+  <data name="DeckUnavailable" xml:space="preserve"><value>OBS did not answer. In OBS, enable Tools &gt; WebSocket Server Settings.</value></data>
+  <data name="DeckPassword" xml:space="preserve"><value>Deckhand needs the OBS WebSocket password.</value></data>
+  <data name="LocateObs" xml:space="preserve"><value>Locate OBS</value></data>
+  <data name="StreamTitle" xml:space="preserve"><value>Stream mode</value></data>
+  <data name="StreamHint" xml:space="preserve"><value>Opens OBS, selects a scene and starts these apps. It never starts the stream.</value></data>
+  <data name="StreamScene" xml:space="preserve"><value>Scene</value></data>
+  <data name="KeepScene" xml:space="preserve"><value>Keep the current scene</value></data>
+  <data name="PasswordSaved" xml:space="preserve"><value>Password saved, protected for your Windows account.</value></data>
+  <data name="PasswordMissing" xml:space="preserve"><value>No password saved.</value></data>
+  <data name="PasswordTitle" xml:space="preserve"><value>OBS WebSocket password</value></data>
+  <data name="PasswordHelp" xml:space="preserve"><value>In OBS: Tools &gt; WebSocket Server Settings. Enable the server, then Show Connect Info and copy the password.</value></data>
+  <data name="TestOk" xml:space="preserve"><value>Connected to OBS.</value></data>
+  <data name="TestRejected" xml:space="preserve"><value>OBS rejected the password.</value></data>
+  <data name="PortState" xml:space="preserve"><value>{0}</value></data>
+  <data name="PortHelp" xml:space="preserve"><value>Devices must use the new port, and the firewall rule must be updated. Deckhand restarts.</value></data>
+  <data name="SaveRestart" xml:space="preserve"><value>Save and restart</value></data>
+  <data name="SensorSteps" xml:space="preserve"><value>From a normal PowerShell in the Deckhand source folder:
+
+dotnet publish src\Deckhand.SensorService -c Release -o artifacts\sensor-service
+
+Then, from an administrator PowerShell:
+
+powershell -ExecutionPolicy Bypass -File scripts\install-sensor-service.ps1
+
+CPU temperatures also need the PawnIO driver (https://pawnio.eu).</value></data>
+  <data name="Check_agent_running_Title" xml:space="preserve"><value>Agent running</value></data>
+  <data name="Check_agent_running_Detail" xml:space="preserve"><value>{0}</value></data>
+  <data name="Check_agent_server_failed_Title" xml:space="preserve"><value>The agent cannot listen for devices</value></data>
+  <data name="Check_agent_server_failed_Detail" xml:space="preserve"><value>{0} Close the program using the port, or change it in Settings.</value></data>
+  <data name="Check_firewall_allowed_Title" xml:space="preserve"><value>Firewall allows Deckhand</value></data>
+  <data name="Check_firewall_allowed_Detail" xml:space="preserve"><value></value></data>
+  <data name="Check_firewall_no_rule_Title" xml:space="preserve"><value>Firewall: no rule for Deckhand</value></data>
+  <data name="Check_firewall_no_rule_Detail" xml:space="preserve"><value>Phones may not be able to connect. Run this once in an administrator PowerShell:</value></data>
+  <data name="Check_firewall_blocked_Title" xml:space="preserve"><value>Firewall blocks Deckhand</value></data>
+  <data name="Check_firewall_blocked_Detail" xml:space="preserve"><value>Phones cannot connect. Run this in an administrator PowerShell:</value></data>
+  <data name="Check_firewall_unknown_Title" xml:space="preserve"><value>Firewall state unknown</value></data>
+  <data name="Check_firewall_unknown_Detail" xml:space="preserve"><value>Windows did not let Deckhand read the rules.</value></data>
+  <data name="Check_network_private_Title" xml:space="preserve"><value>Network profile: Private</value></data>
+  <data name="Check_network_private_Detail" xml:space="preserve"><value></value></data>
+  <data name="Check_network_public_Title" xml:space="preserve"><value>Network profile: Public</value></data>
+  <data name="Check_network_public_Detail" xml:space="preserve"><value>The firewall rule only covers private networks. If this is your home network, set it to Private.</value></data>
+  <data name="Check_network_unknown_Title" xml:space="preserve"><value>No home network detected</value></data>
+  <data name="Check_network_unknown_Detail" xml:space="preserve"><value>Connect the PC to your network.</value></data>
+  <data name="Check_obs_connected_Title" xml:space="preserve"><value>OBS connected</value></data>
+  <data name="Check_obs_connected_Detail" xml:space="preserve"><value></value></data>
+  <data name="Check_obs_closed_Title" xml:space="preserve"><value>OBS is closed</value></data>
+  <data name="Check_obs_closed_Detail" xml:space="preserve"><value>It can be opened from your devices.</value></data>
+  <data name="Check_obs_password_required_Title" xml:space="preserve"><value>OBS needs a password</value></data>
+  <data name="Check_obs_password_required_Detail" xml:space="preserve"><value>Save the WebSocket password in Settings.</value></data>
+  <data name="Check_obs_authentication_failed_Title" xml:space="preserve"><value>OBS rejected the password</value></data>
+  <data name="Check_obs_authentication_failed_Detail" xml:space="preserve"><value>Copy it again from OBS and save it in Settings.</value></data>
+  <data name="Check_obs_unavailable_Title" xml:space="preserve"><value>OBS does not answer</value></data>
+  <data name="Check_obs_unavailable_Detail" xml:space="preserve"><value>In OBS, enable Tools &gt; WebSocket Server Settings on port 4455.</value></data>
+  <data name="Check_obs_not_configured_Title" xml:space="preserve"><value>OBS was not found</value></data>
+  <data name="Check_obs_not_configured_Detail" xml:space="preserve"><value>Point Deckhand to obs64.exe in the OBS deck section.</value></data>
+  <data name="Check_sensor_connected_Title" xml:space="preserve"><value>Sensor service running</value></data>
+  <data name="Check_sensor_connected_Detail" xml:space="preserve"><value>CPU and drive temperatures are available.</value></data>
+  <data name="Check_sensor_driver_missing_Title" xml:space="preserve"><value>Sensor service running without PawnIO</value></data>
+  <data name="Check_sensor_driver_missing_Detail" xml:space="preserve"><value>Install PawnIO from https://pawnio.eu for CPU temperatures.</value></data>
+  <data name="Check_sensor_stopped_Title" xml:space="preserve"><value>Sensor service stopped</value></data>
+  <data name="Check_sensor_stopped_Detail" xml:space="preserve"><value>Start it from an administrator PowerShell:</value></data>
+  <data name="Check_sensor_not_installed_Title" xml:space="preserve"><value>Sensor service not installed</value></data>
+  <data name="Check_sensor_not_installed_Detail" xml:space="preserve"><value>Optional. See Settings to add CPU and drive temperatures.</value></data>
+  <data name="Check_devices_paired_Title" xml:space="preserve"><value>Devices paired</value></data>
+  <data name="Check_devices_paired_Detail" xml:space="preserve"><value></value></data>
+  <data name="Check_devices_none_Title" xml:space="preserve"><value>No device paired</value></data>
+  <data name="Check_devices_none_Detail" xml:space="preserve"><value>Pair your phone to start using Deckhand.</value></data>
+</root>

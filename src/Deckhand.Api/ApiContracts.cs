@@ -20,7 +20,8 @@ public sealed record AppSummaryResponse(
     bool Running,
     string CloseBehavior,
     bool ForceCloseAllowed,
-    string Kind);
+    string Kind,
+    string? IconVersion = null);
 
 public sealed record AppLaunchResponse(string Id, bool Running, string Outcome);
 

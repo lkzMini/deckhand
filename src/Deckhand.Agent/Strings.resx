@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="MenuOpen" xml:space="preserve"><value>Open Deckhand</value></data>
+  <data name="MenuPair" xml:space="preserve"><value>Pair a device...</value></data>
+  <data name="MenuExit" xml:space="preserve"><value>Exit</value></data>
+  <data name="MenuCancelRestart" xml:space="preserve"><value>Cancel restart</value></data>
+  <data name="MenuCancelShutdown" xml:space="preserve"><value>Cancel shutdown</value></data>
+  <data name="TrayStarting" xml:space="preserve"><value>Deckhand - starting</value></data>
+  <data name="TrayOk" xml:space="preserve"><value>Deckhand - all good</value></data>
+  <data name="TrayWarning" xml:space="preserve"><value>Deckhand needs attention. Open it to see how to fix it.</value></data>
+  <data name="TrayError" xml:space="preserve"><value>Deckhand is not working. Open it to see how to fix it.</value></data>
+  <data name="BalloonRestart" xml:space="preserve"><value>A phone asked for a restart. It starts in {0} seconds. To stop it, right-click the Deckhand icon and choose Cancel restart.</value></data>
+  <data name="BalloonShutdown" xml:space="preserve"><value>A phone asked for a shutdown. It starts in {0} seconds. To stop it, right-click the Deckhand icon and choose Cancel shutdown.</value></data>
+  <data name="StartFailed" xml:space="preserve"><value>Deckhand could not start.
+
+{0}</value></data>
+  <data name="WindowMissing" xml:space="preserve"><value>The Deckhand window was not found at {0}. Build the solution again.</value></data>
+</root>

@@ -65,6 +65,21 @@ public static class AppsConfigValidator
         return normalized;
     }
 
+    /// <summary>One entry with its paths expanded, for reading an icon. It is not validated.</summary>
+    public static AppDefinition Expand(AppDefinition app)
+    {
+        static string Full(string? value) => Environment.ExpandEnvironmentVariables(value ?? string.Empty).Trim();
+        return app with
+        {
+            Launch = app.Launch with
+            {
+                Path = Full(app.Launch.Path),
+                UpdateExe = Full(app.Launch.UpdateExe),
+                WorkingDirectory = Full(app.Launch.WorkingDirectory),
+            },
+        };
+    }
+
     private static void Validate(AppsConfig config)
     {
         var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
