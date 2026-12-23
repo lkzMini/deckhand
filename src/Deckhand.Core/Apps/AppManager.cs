@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Deckhand.Core.Obs;
 
 namespace Deckhand.Core.Apps;
@@ -15,9 +16,8 @@ public sealed class AppManager
     private static readonly TimeSpan GracefulCloseTimeout = TimeSpan.FromSeconds(4);
     private static readonly TimeSpan ForceCloseTimeout = TimeSpan.FromSeconds(2);
 
-    private readonly IReadOnlyList<AppDefinition> _apps;
-    private readonly Dictionary<string, AppDefinition> _byId;
-    private readonly Dictionary<string, SemaphoreSlim> _gates;
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _gates = new(StringComparer.Ordinal);
+    private volatile IReadOnlyList<AppDefinition> _apps = [];
     private readonly IAppRuntime _runtime;
     private readonly Func<CancellationToken, Task<ObsActivity>> _getObsActivity;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
@@ -28,48 +28,42 @@ public sealed class AppManager
         Func<CancellationToken, Task<ObsActivity>> getObsActivity,
         Func<TimeSpan, CancellationToken, Task>? delay = null)
     {
-        ArgumentNullException.ThrowIfNull(apps);
         ArgumentNullException.ThrowIfNull(runtime);
         ArgumentNullException.ThrowIfNull(getObsActivity);
 
-        _apps = apps.ToList();
-        _byId = new Dictionary<string, AppDefinition>(StringComparer.Ordinal);
-        _gates = new Dictionary<string, SemaphoreSlim>(StringComparer.Ordinal);
-        foreach (var app in _apps)
-        {
-            if (!_byId.TryAdd(app.Id, app))
-            {
-                throw new ArgumentException($"Duplicate app id '{app.Id}'.", nameof(apps));
-            }
-
-            _gates[app.Id] = new SemaphoreSlim(1, 1);
-        }
-
+        Replace(apps);
         _runtime = runtime;
         _getObsActivity = getObsActivity;
         _delay = delay ?? ((duration, cancellationToken) => Task.Delay(duration, cancellationToken));
     }
 
-    public IReadOnlyList<AppSummary> GetApps()
+    /// <summary>Applies an edited, already validated list. Operations in progress finish on the old entry.</summary>
+    public void Replace(IReadOnlyList<AppDefinition> apps)
     {
-        var result = new List<AppSummary>(_apps.Count);
-        foreach (var app in _apps)
+        ArgumentNullException.ThrowIfNull(apps);
+        var copy = apps.ToList();
+        var duplicate = copy.GroupBy(app => app.Id, StringComparer.Ordinal).FirstOrDefault(group => group.Count() > 1);
+        if (duplicate is not null)
         {
-            result.Add(new AppSummary(
-                app.Id,
-                app.Name,
-                _runtime.IsRunning(app),
-                app.CloseBehavior,
-                app.CanForceClose));
+            throw new ArgumentException($"Duplicate app id '{duplicate.Key}'.", nameof(apps));
         }
 
-        return result;
+        _apps = copy;
     }
+
+    public IReadOnlyList<AppSummary> GetApps() =>
+        _apps.Select(app => new AppSummary(
+            app.Id,
+            app.Name,
+            !app.IsAction && _runtime.IsRunning(app),
+            app.CloseBehavior,
+            app.CanForceClose,
+            app.IsObs ? AppKind.Obs : app.IsAction ? AppKind.Action : AppKind.App)).ToList();
 
     public async Task<AppLaunchResult> LaunchAsync(string id, CancellationToken cancellationToken = default)
     {
         var app = GetApp(id);
-        var gate = _gates[app.Id];
+        var gate = _gates.GetOrAdd(app.Id, _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -84,7 +78,7 @@ public sealed class AppManager
     public async Task<AppCloseResult> CloseAsync(string id, CancellationToken cancellationToken = default)
     {
         var app = GetApp(id);
-        var gate = _gates[app.Id];
+        var gate = _gates.GetOrAdd(app.Id, _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -106,7 +100,7 @@ public sealed class AppManager
             throw new ForceCloseNotAllowedException(app.Id);
         }
 
-        var gate = _gates[app.Id];
+        var gate = _gates.GetOrAdd(app.Id, _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -122,7 +116,7 @@ public sealed class AppManager
         AppDefinition app,
         CancellationToken cancellationToken)
     {
-        if (_runtime.IsRunning(app))
+        if (!app.IsAction && _runtime.IsRunning(app))
         {
             if (TryBringToFrontVerified(app))
             {
@@ -165,7 +159,7 @@ public sealed class AppManager
                 ex);
         }
 
-        if (!await WaitUntilSafeAsync(
+        if (!app.IsAction && !await WaitUntilSafeAsync(
                 () => _runtime.IsRunning(app),
                 StartupTimeout,
                 cancellationToken).ConfigureAwait(false))
@@ -173,14 +167,14 @@ public sealed class AppManager
             throw new AppOperationException("launch_failed", "The app did not start in time.");
         }
 
-        return new AppLaunchResult(app.Id, Running: true, AppLaunchOutcome.Started);
+        return new AppLaunchResult(app.Id, Running: !app.IsAction, AppLaunchOutcome.Started);
     }
 
     private async Task<AppCloseResult> CloseCoreAsync(
         AppDefinition app,
         CancellationToken cancellationToken)
     {
-        if (!_runtime.IsRunning(app))
+        if (app.IsAction || !_runtime.IsRunning(app))
         {
             return new AppCloseResult(app.Id, Running: false, AppCloseOutcome.AlreadyStopped);
         }
@@ -283,12 +277,8 @@ public sealed class AppManager
 
     private AppDefinition GetApp(string id)
     {
-        if (string.IsNullOrEmpty(id) || !_byId.TryGetValue(id, out var app))
-        {
-            throw new AppNotFoundException(id ?? string.Empty);
-        }
-
-        return app;
+        return _apps.FirstOrDefault(app => string.Equals(app.Id, id, StringComparison.Ordinal))
+            ?? throw new AppNotFoundException(id ?? string.Empty);
     }
 
     private async Task<bool> WaitUntilSafeAsync(

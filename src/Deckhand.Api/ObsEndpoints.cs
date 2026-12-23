@@ -94,7 +94,10 @@ internal static class ObsEndpoints
     {
         try
         {
-            return Results.Json(ToResponse(await operation(), options.StreamMode.GetState()));
+            return Results.Json(ToResponse(
+                await operation(),
+                options.StreamMode.GetState(),
+                options.ObsDeck.Load()));
         }
         catch (ObsOperationException ex)
         {
@@ -108,7 +111,7 @@ internal static class ObsEndpoints
         }
     }
 
-    private static ObsResponse ToResponse(ObsSnapshot snapshot, StreamModeState streamMode)
+    private static ObsResponse ToResponse(ObsSnapshot snapshot, StreamModeState streamMode, ObsDeckLayout deck)
     {
         var connection = snapshot.Status switch
         {
@@ -145,7 +148,14 @@ internal static class ObsEndpoints
             outputs.ReplayBufferActive,
             outputs.VirtualCameraActive,
             state.CurrentSceneId,
-            state.Scenes.Select(scene => new ObsSceneResponse(scene.Id, scene.Name)).ToList(),
-            state.AudioInputs.Select(input => new ObsInputResponse(input.Id, input.Name, input.Muted)).ToList());
+            ObsDeckLayout.Arrange(state.Scenes, scene => scene.Name, deck.Scenes)
+                .Select(entry => new ObsSceneResponse(entry.Item.Id, entry.Label ?? entry.Item.Name))
+                .ToList(),
+            ObsDeckLayout.Arrange(state.AudioInputs.Where(input => input.InMixer), input => input.Name, deck.Inputs)
+                .Select(entry => new ObsInputResponse(entry.Item.Id, entry.Label ?? entry.Item.Name, entry.Item.Muted))
+                .ToList(),
+            ObsDeckLayout.Arrange(ObsDeckLayout.ActionIds, id => id, deck.Actions)
+                .Select(entry => new ObsActionResponse(entry.Item, entry.Label))
+                .ToList());
     }
 }

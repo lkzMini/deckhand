@@ -19,7 +19,8 @@ public sealed record AppSummaryResponse(
     string Name,
     bool Running,
     string CloseBehavior,
-    bool ForceCloseAllowed);
+    bool ForceCloseAllowed,
+    string Kind);
 
 public sealed record AppLaunchResponse(string Id, bool Running, string Outcome);
 
@@ -43,7 +44,11 @@ public sealed record ObsResponse(
     bool? VirtualCameraActive = null,
     string? CurrentSceneId = null,
     IReadOnlyList<ObsSceneResponse>? Scenes = null,
-    IReadOnlyList<ObsInputResponse>? Inputs = null);
+    IReadOnlyList<ObsInputResponse>? Inputs = null,
+    IReadOnlyList<ObsActionResponse>? Actions = null);
+
+/// <summary>A deck action chosen on the PC: stream, record, pause or streamMode.</summary>
+public sealed record ObsActionResponse(string Id, string? Label);
 
 /// <summary>Step status is pending, running, done or failed.</summary>
 public sealed record StreamModeResponse(bool Configured, bool Running, IReadOnlyList<StreamModeStepResponse> Steps);

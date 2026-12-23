@@ -397,4 +397,27 @@ public sealed class AppManagerTests
             runtime,
             _ => Task.FromResult(activity),
             static (_, _) => Task.CompletedTask);
+
+    [Fact]
+    public async Task Actions_LaunchEveryTimeAndAreNeverTrackedOrClosed()
+    {
+        var runtime = new FakeAppRuntime();
+        var action = new AppDefinition
+        {
+            Id = "videos",
+            Name = "Videos",
+            Launch = new AppLaunchDefinition { Type = AppLaunchKind.Folder, Path = @"C:\Videos" },
+        };
+        var manager = new AppManager([action], runtime, _ => Task.FromResult(ObsActivity.NotRunning));
+
+        Assert.Equal(AppKind.Action, Assert.Single(manager.GetApps()).Kind);
+        var launched = await manager.LaunchAsync("videos");
+        Assert.Equal((AppLaunchOutcome.Started, false), (launched.Outcome, launched.Running));
+        Assert.Equal(AppCloseOutcome.AlreadyStopped, (await manager.CloseAsync("videos")).Outcome);
+        await Assert.ThrowsAsync<ForceCloseNotAllowedException>(() => manager.ForceCloseAsync("videos"));
+
+        manager.Replace([]);
+        await Assert.ThrowsAsync<AppNotFoundException>(() => manager.LaunchAsync("videos"));
+    }
+
 }

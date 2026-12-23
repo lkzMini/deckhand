@@ -14,7 +14,8 @@ public enum ObsConnectionStatus
 /// <summary>A scene. <see cref="Id"/> is an opaque id derived locally from the name.</summary>
 public sealed record ObsScene(string Id, string Name);
 
-public sealed record ObsAudioInput(string Id, string Name, bool Muted);
+/// <param name="InMixer">Whether the OBS audio mixer shows this input right now.</param>
+public sealed record ObsAudioInput(string Id, string Name, bool Muted, bool InMixer = true);
 
 public sealed record ObsStreamState(bool Active, bool Reconnecting, long DurationMs);
 

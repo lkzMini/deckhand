@@ -1,3 +1,4 @@
+using Deckhand.Core.Share;
 using System.Globalization;
 
 namespace Deckhand.Core.Apps;
@@ -41,6 +42,8 @@ public static class AppsConfigValidator
                     launch.WorkingDirectory,
                     $"App '{app.Id}' launch.workingDirectory",
                     required: false),
+                Arguments = launch.Arguments ?? [],
+                Url = (launch.Url ?? string.Empty).Trim(),
             };
 
             apps.Add(app with
@@ -51,7 +54,13 @@ public static class AppsConfigValidator
             });
         }
 
-        var normalized = new AppsConfig { Apps = apps };
+        if (config.Version is < 1 or > AppsConfig.CurrentVersion)
+        {
+            throw new InvalidDataException(
+                $"The apps config has version {config.Version}; this Deckhand reads up to {AppsConfig.CurrentVersion}.");
+        }
+
+        var normalized = config with { Apps = apps };
         Validate(normalized);
         return normalized;
     }
@@ -97,6 +106,7 @@ public static class AppsConfigValidator
             }
 
             ValidateLaunch(app);
+            ValidateIcon(app);
         }
     }
 
@@ -186,8 +196,59 @@ public static class AppsConfigValidator
 
                 break;
 
+            case AppLaunchKind.Command:
+                if (!System.IO.Path.IsPathFullyQualified(launch.Path)
+                    || !launch.Path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidDataException($"Action '{app.Id}' requires the absolute path of a .exe file.");
+                }
+
+                // Arguments such as --startstreaming would bypass every OBS safeguard.
+                if (System.IO.Path.GetFileNameWithoutExtension(launch.Path).ToLowerInvariant() is "obs64" or "obs32" or "obs")
+                {
+                    throw new InvalidDataException($"Action '{app.Id}' cannot run OBS.");
+                }
+
+                if (launch.Arguments.Any(argument => argument is null || argument.Any(char.IsControl)))
+                {
+                    throw new InvalidDataException($"Action '{app.Id}' has an invalid argument.");
+                }
+
+                break;
+
+            case AppLaunchKind.Folder:
+                if (!System.IO.Path.IsPathFullyQualified(launch.Path))
+                {
+                    throw new InvalidDataException($"Action '{app.Id}' requires an absolute folder path.");
+                }
+
+                break;
+
+            case AppLaunchKind.Url:
+                if (ShareService.ParseLink(launch.Url) is null)
+                {
+                    throw new InvalidDataException($"Action '{app.Id}' requires an http or https address.");
+                }
+
+                break;
+
             default:
                 throw new InvalidDataException($"App '{app.Id}' has an invalid launch type.");
+        }
+
+        if (app.IsAction && (app.AllowForceClose || IsObs(app.Id)))
+        {
+            throw new InvalidDataException($"Action '{app.Id}' cannot be OBS or allow force close.");
+        }
+    }
+
+    private static void ValidateIcon(AppDefinition app)
+    {
+        var icon = app.Icon ?? string.Empty;
+        if (icon.Length > 0 && (icon != System.IO.Path.GetFileName(icon) || icon is "." or ".."
+                || HasControlCharacters(icon)))
+        {
+            throw new InvalidDataException($"App '{app.Id}' icon must be a plain file name.");
         }
     }
 

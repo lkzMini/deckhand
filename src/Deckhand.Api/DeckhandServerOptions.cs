@@ -29,6 +29,8 @@ public sealed class DeckhandServerOptions
 
     public required AppManager Apps { get; init; }
 
+    public required ObsDeckStore ObsDeck { get; init; }
+
     public required ObsService Obs { get; init; }
 
     public required MonitorService Monitor { get; init; }

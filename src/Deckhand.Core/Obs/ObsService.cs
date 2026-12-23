@@ -355,26 +355,78 @@ public sealed class ObsService : IAsyncDisposable
             .ToList();
         var current = sceneList.GetProperty("currentProgramSceneName").GetString();
 
-        var inputNames = Require(responses[5]).GetProperty("inputs").EnumerateArray()
-            .Select(input => input.GetProperty("inputName").GetString())
-            .OfType<string>()
-            .Take(MaxInputs)
-            .ToList();
-        var mutes = await SendAsync(
-            inputNames.Select(name => new ObsRequest("GetInputMute", new { inputName = name })).ToList())
-            .ConfigureAwait(false);
-
-        // Inputs without audio answer with an error and are left out.
-        var inputs = inputNames.Zip(mutes)
-            .Where(pair => pair.Second.Success)
-            .Select(pair => new ObsAudioInput(
-                CreateId(pair.First),
-                pair.First,
-                pair.Second.Data.GetProperty("inputMuted").GetBoolean()))
-            .ToList();
+        var inputs = await ReadAudioInputsAsync(Require(responses[5])).ConfigureAwait(false);
 
         return new ObsStudioState(current is null ? null : CreateId(current), scenes, inputs, outputs);
     }
+
+    /// <summary>
+    /// The inputs that have audio, each marked with whether the OBS audio mixer shows it now. GetInputMute
+    /// alone is not enough: it succeeds for every source type that could carry audio, such as a window
+    /// capture whose "Capture Audio" box is not ticked.
+    /// </summary>
+    private async Task<List<ObsAudioInput>> ReadAudioInputsAsync(JsonElement inputList)
+    {
+        var listed = inputList.GetProperty("inputs").EnumerateArray()
+            .Select(input => (
+                Name: input.GetProperty("inputName").GetString(),
+                Toggle: AudioToggle(input)))
+            .Where(input => input.Name is not null)
+            .Take(MaxInputs)
+            .ToList();
+
+        var requests = new List<ObsRequest>();
+        foreach (var (name, toggle) in listed)
+        {
+            requests.Add(new("GetInputMute", new { inputName = name }));
+            requests.Add(new("GetSourceActive", new { sourceName = name }));
+            requests.Add(new("GetSourcePrivateSettings", new { sourceName = name }));
+            if (toggle is not null)
+            {
+                requests.Add(new("GetInputSettings", new { inputName = name }));
+            }
+        }
+
+        var responses = await SendAsync(requests).ConfigureAwait(false);
+        var inputs = new List<ObsAudioInput>();
+        var next = 0;
+        foreach (var (name, toggle) in listed)
+        {
+            var mute = responses[next++];
+            var active = responses[next++];
+            var privateSettings = responses[next++];
+            var settings = toggle is null ? null : responses[next++];
+            if (!mute.Success
+                || (settings is not null && !IsTrue(Require(settings), "inputSettings", toggle!)))
+            {
+                continue;
+            }
+
+            // The private settings request is not part of the documented protocol, so it may fail.
+            var hidden = privateSettings.Success && IsTrue(privateSettings.Data, "sourceSettings", "mixer_hidden");
+            inputs.Add(new ObsAudioInput(
+                CreateId(name!),
+                name!,
+                mute.Data.GetProperty("inputMuted").GetBoolean(),
+                InMixer: !hidden && Require(active).GetProperty("videoActive").GetBoolean()));
+        }
+
+        return inputs;
+    }
+
+    /// <summary>The setting that switches audio on for source types where it is off by default.</summary>
+    private static string? AudioToggle(JsonElement input) =>
+        input.TryGetProperty("unversionedInputKind", out var kind)
+            ? kind.GetString() switch
+            {
+                "window_capture" or "game_capture" => "capture_audio",
+                "browser_source" => "reroute_audio",
+                _ => null,
+            }
+            : null;
+
+    private static bool IsTrue(JsonElement data, string container, string property) =>
+        data.GetProperty(container).TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.True;
 
     /// <summary>Sends read-only requests, reconnecting once if a kept connection turned out to be dead.</summary>
     private async Task<IReadOnlyList<ObsResponse>> SendAsync(IReadOnlyList<ObsRequest> requests)

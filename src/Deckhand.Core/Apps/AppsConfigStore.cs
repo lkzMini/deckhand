@@ -28,7 +28,10 @@ public sealed class AppsConfigStore
 
     public bool Exists => File.Exists(_path);
 
-    public AppsConfig Load()
+    public AppsConfig Load() => AppsConfigValidator.NormalizeAndValidate(LoadTemplate());
+
+    /// <summary>The config as written, with %VAR% paths not expanded. This is what an editor changes.</summary>
+    public AppsConfig LoadTemplate()
     {
         lock (_gate)
         {
@@ -53,7 +56,7 @@ public sealed class AppsConfigStore
                 throw new InvalidDataException($"The apps config '{_path}' is empty or invalid.");
             }
 
-            return AppsConfigValidator.NormalizeAndValidate(config);
+            return config;
         }
     }
 
@@ -68,6 +71,7 @@ public sealed class AppsConfigStore
         {
             if (File.Exists(_path))
             {
+                Migrate();
                 return new AppsConfigLoadResult(Load(), Created: false, Warnings: []);
             }
 
@@ -88,16 +92,35 @@ public sealed class AppsConfigStore
         }
     }
 
-    public void Save(AppsConfig config)
+    /// <summary>Validates, saves the template as given and returns the expanded runtime form.</summary>
+    public AppsConfig Save(AppsConfig config)
     {
         ArgumentNullException.ThrowIfNull(config);
-        var normalized = AppsConfigValidator.NormalizeAndValidate(config);
-        var json = JsonSerializer.Serialize(normalized, JsonOptions);
+        var template = config with { Version = AppsConfig.CurrentVersion };
+        var normalized = AppsConfigValidator.NormalizeAndValidate(template);
+        var json = JsonSerializer.Serialize(template, JsonOptions);
 
         lock (_gate)
         {
             AtomicFile.WriteAllText(_path, json);
         }
+
+        return normalized;
+    }
+
+    /// <summary>Upgrades an older file in place and keeps a copy of it.</summary>
+    private void Migrate()
+    {
+        var template = LoadTemplate();
+        if (template.Version >= AppsConfig.CurrentVersion)
+        {
+            return;
+        }
+
+        // Validate first, so that a broken file is reported and left untouched.
+        AppsConfigValidator.NormalizeAndValidate(template);
+        File.Copy(_path, _path + $".v{template.Version}.bak", overwrite: true);
+        Save(template);
     }
 
     private static JsonSerializerOptions CreateJsonOptions()

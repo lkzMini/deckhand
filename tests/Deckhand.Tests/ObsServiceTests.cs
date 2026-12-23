@@ -69,6 +69,41 @@ public sealed class ObsServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Snapshot_ListsAudioLikeTheObsMixer()
+    {
+        await using var server = await FakeObsServer.StartAsync();
+        // OBS answers GetInputMute for all of these, whether or not they produce audio.
+        foreach (var (name, kind) in new[]
+        {
+            ("Window", "window_capture"), ("Window with audio", "window_capture"),
+            ("Game", "game_capture"), ("Browser", "browser_source"),
+            ("Browser with audio", "browser_source"),
+            ("Other scene", "wasapi_process_output_capture"), ("Hidden", "wasapi_output_capture"),
+        })
+        {
+            server.AudioInputs[name] = false;
+            server.InputKinds[name] = kind;
+        }
+
+        server.AudioInputs.Remove("Desktop Audio");
+        server.InputSettings["Window with audio"] = new() { ["capture_audio"] = true };
+        server.InputSettings["Browser with audio"] = new() { ["reroute_audio"] = true };
+        server.InactiveSources.Add("Other scene");
+        server.HiddenInMixer.Add("Hidden");
+        await using var obs = CreateService(server.Port);
+
+        var inputs = (await obs.GetSnapshotAsync()).State!.AudioInputs;
+
+        Assert.Equal(
+            ["Mic/Aux", "Window with audio", "Browser with audio"],
+            inputs.Where(input => input.InMixer).Select(input => input.Name));
+        // Inputs that have audio but are not in the mixer now can still be arranged on the PC.
+        Assert.Equal(
+            ["Other scene", "Hidden"],
+            inputs.Where(input => !input.InMixer).Select(input => input.Name));
+    }
+
+    [Fact]
     public async Task Snapshot_ReusesConnectionAndShortCache()
     {
         await using var server = await FakeObsServer.StartAsync();

@@ -178,7 +178,13 @@ public sealed class DeckhandServer : IAsyncDisposable
                 app.Name,
                 app.Running,
                 CloseBehaviorName(app.CloseBehavior),
-                app.ForceCloseAllowed))
+                app.ForceCloseAllowed,
+                app.Kind switch
+                {
+                    AppKind.Obs => "obs",
+                    AppKind.Action => "action",
+                    _ => "app",
+                }))
             .ToList();
         return Results.Json(new AppsResponse(apps), statusCode: StatusCodes.Status200OK);
     }

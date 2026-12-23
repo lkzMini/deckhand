@@ -25,6 +25,8 @@ public sealed class AgentPaths
 
     public string StreamModeFile => Path.Combine(RootDirectory, "streammode.json");
 
+    public string ObsDeckFile => Path.Combine(RootDirectory, "obsdeck.json");
+
     public static AgentPaths ForCurrentUser()
     {
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);

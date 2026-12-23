@@ -33,6 +33,15 @@ Milestone 4 complete: loopback-only OBS client with DPAPI-protected password, fi
 
 Milestone 3 complete: native Kotlin/XML Android app in `android/` (`com.deckhand.app`, `minSdk 25`), phone and `sw600dp` tablet layouts, dark framework theme, fingerprint-confirmed pairing over pinned TLS, Android Keystore AES-GCM token storage in private SharedPreferences, app list with launch/close and conditional confirmed force close, editable PC address preserving token/pin, clear error messages, no background polling, rotation-safe single-flight controller, 48 JVM unit tests, clean Android lint, APK build/install docs and OBS-only manual device checklist in `README.md`.
 
+## Product phase (current)
+
+Milestones are done; the current work turns Deckhand into a finished product. See `PROGRESS.md`.
+
+- No app is preselected for new setups; only OBS is added when detected.
+- `apps.json` version 2: list order is display order; launch types `command`, `folder`, `url` are launch-only actions. They must never target OBS. Save the unexpanded template (`AppsConfigStore.LoadTemplate`/`Save`).
+- `obsdeck.json` only hides, renames and reorders; unlisted OBS items stay visible.
+- Audio inputs must match the OBS mixer: `GetInputMute` success is not enough (see `ObsService.ReadAudioInputsAsync`).
+
 ## Milestone 1 design decisions (keep these invariants)
 
 ### Runtime and packaging
@@ -84,7 +93,7 @@ Milestone 3 complete: native Kotlin/XML Android app in `android/` (`com.deckhand
 ### Allowlist and config
 
 - App allowlist lives only in `%LOCALAPPDATA%\Deckhand\apps.json`; API clients address apps by id only and the API never accepts paths, arguments, environment variables or commands from clients.
-- API ids: `claude`, `whatsapp`, `discord`, `obs` (lowercase slug, unique). Local `AppDefinition` fields: `id`, `name`, `launch` (`type`: `msix`+`aumid`, `squirrel`+`updateExe`/`processStart`, `executable`+`path`/`workingDirectory`), `closeBehavior` (`gracefulExit`/`minimizeToTray`/`gracefulOnly`), `allowForceClose`.
+- Ids are unique lowercase slugs; `obs` is reserved for OBS. Local `AppDefinition` fields: `id`, `name`, `launch` (`type`: `msix`+`aumid`, `squirrel`+`updateExe`/`processStart`, `executable`+`path`/`workingDirectory`), `closeBehavior` (`gracefulExit`/`minimizeToTray`/`gracefulOnly`), `allowForceClose`.
 - Paths expand `%VAR%` when loaded; generated config keeps `%LOCALAPPDATA%` style templates. Executable launches (OBS) require both an absolute executable path and an absolute working directory (`bin\64bit` for OBS).
 - OBS must never be hardcoded to a machine-specific drive/path. Detect it when generating the default config from the Start Menu shortcut (target and "Start in" directory), then uninstall registry, then standard install folders. If not found, omit `obs` from `apps.json` with a clear message to add it manually.
 - Claude launches via MSIX AUMID `Claude_pzs8sxrjxfjjc!Claude`; process matching must only match processes under the current package install location, never Claude Code CLI processes under `%LOCALAPPDATA%\Claude-Data`.

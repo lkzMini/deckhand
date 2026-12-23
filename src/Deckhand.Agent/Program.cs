@@ -103,6 +103,7 @@ internal static class Program
             Pairing = pairing,
             RateLimiter = rateLimiter,
             Apps = apps,
+            ObsDeck = new ObsDeckStore(paths.ObsDeckFile),
             Obs = obs,
             Monitor = monitor,
             Power = power,

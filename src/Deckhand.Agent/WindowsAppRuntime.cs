@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using Deckhand.Core.Apps;
+using Deckhand.Core.Share;
 
 namespace Deckhand.Agent;
 
@@ -35,6 +36,15 @@ internal sealed class WindowsAppRuntime : IAppRuntime
                 break;
             case AppLaunchKind.Executable:
                 StartExecutable(app);
+                break;
+            case AppLaunchKind.Command:
+                StartCommand(app);
+                break;
+            case AppLaunchKind.Folder:
+                OpenWithExplorer(app.Launch.Path);
+                break;
+            case AppLaunchKind.Url:
+                OpenUrl(app.Launch.Url);
                 break;
             default:
                 throw new InvalidOperationException($"Unsupported launch type for '{app.Id}'.");
@@ -297,6 +307,43 @@ internal sealed class WindowsAppRuntime : IAppRuntime
 
         using var process = Process.Start(startInfo)
             ?? throw new InvalidOperationException("The app did not start.");
+    }
+
+    /// <summary>No shell and no elevation: a program that demands administrator rights fails to start.</summary>
+    private static void StartCommand(AppDefinition app)
+    {
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = app.Launch.Path,
+            WorkingDirectory = app.Launch.WorkingDirectory.Length > 0
+                ? app.Launch.WorkingDirectory
+                : Path.GetDirectoryName(app.Launch.Path) ?? string.Empty,
+            UseShellExecute = false,
+        };
+        foreach (var argument in app.Launch.Arguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
+        using var process = Process.Start(startInfo)
+            ?? throw new InvalidOperationException("The program did not start.");
+    }
+
+    private static void OpenWithExplorer(string folder)
+    {
+        // Explorer would treat a missing path or a file differently, so only open an existing folder.
+        if (!Directory.Exists(folder))
+        {
+            throw new DirectoryNotFoundException("The folder does not exist.");
+        }
+
+        using var process = Process.Start(new ProcessStartInfo { FileName = folder, UseShellExecute = true });
+    }
+
+    private static void OpenUrl(string address)
+    {
+        var link = ShareService.ParseLink(address) ?? throw new InvalidOperationException("Not a web address.");
+        using var process = Process.Start(new ProcessStartInfo { FileName = link.AbsoluteUri, UseShellExecute = true });
     }
 
     private static string? ResolvePackageInstallLocation(string packageFamilyName)

@@ -470,6 +470,7 @@ internal sealed class ApiTestHost : IAsyncDisposable
         ObsProcess = new FakeObsProcessProbe();
         ObsPort = obsPort ?? GetFreeTcpPort();
         Obs = new ObsService(ObsSettings, ObsProcess, Time, ObsPort);
+        ObsDeck = new ObsDeckStore(Path.Combine(TempDirectory.Path, "obsdeck.json"));
 
         Winget = new WingetService(WingetRunner, _ => Task.FromResult(ObsActivity), Time);
         Power = new PowerService(
@@ -490,6 +491,7 @@ internal sealed class ApiTestHost : IAsyncDisposable
             Pairing = Pairing,
             RateLimiter = RateLimiter,
             Apps = AppManager,
+            ObsDeck = ObsDeck,
             Obs = Obs,
             Monitor = new MonitorService(Sampler, Gpu, Whea, Sensors, Time, static (_, _) => Task.CompletedTask),
             Power = Power,
@@ -557,6 +559,8 @@ internal sealed class ApiTestHost : IAsyncDisposable
     public int ObsPort { get; }
 
     public ObsService Obs { get; }
+
+    public ObsDeckStore ObsDeck { get; }
 
     public X509Certificate2 Certificate { get; }
 

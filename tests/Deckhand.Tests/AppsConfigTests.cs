@@ -5,7 +5,7 @@ namespace Deckhand.Tests;
 public sealed class AppsConfigTests
 {
     [Fact]
-    public void DefaultConfig_WithDetectedOBS_IncludesAllFourAppsAndPolicies()
+    public void DefaultConfig_PreselectsNothingButTheDetectedObs()
     {
         var obs = new ObsInstall(
             @"C:\Program Files\obs-studio\bin\64bit\obs64.exe",
@@ -15,76 +15,81 @@ public sealed class AppsConfigTests
         var config = AppsConfigValidator.NormalizeAndValidate(result.Config);
 
         Assert.Empty(result.Warnings);
-        Assert.Equal(["claude", "whatsapp", "discord", "obs"], config.Apps.Select(app => app.Id));
-
-        var claude = config.Apps.Single(app => app.Id == "claude");
-        Assert.Equal("Claude_pzs8sxrjxfjjc!Claude", claude.Launch.Aumid);
-        Assert.Equal(AppLaunchKind.Msix, claude.Launch.Type);
-        Assert.Equal(AppCloseBehavior.MinimizeToTray, claude.CloseBehavior);
-        Assert.True(claude.CanForceClose);
-
-        var whatsapp = config.Apps.Single(app => app.Id == "whatsapp");
-        Assert.Equal("5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App", whatsapp.Launch.Aumid);
-        Assert.Equal(AppCloseBehavior.MinimizeToTray, whatsapp.CloseBehavior);
-        Assert.True(whatsapp.CanForceClose);
-
-        var discord = config.Apps.Single(app => app.Id == "discord");
-        Assert.Equal(AppLaunchKind.Squirrel, discord.Launch.Type);
-        Assert.Equal("Discord.exe", discord.Launch.ProcessStart);
-        Assert.Equal(AppCloseBehavior.MinimizeToTray, discord.CloseBehavior);
-        Assert.True(discord.CanForceClose);
-
-        var obsApp = config.Apps.Single(app => app.Id == "obs");
-        Assert.Equal(AppLaunchKind.Executable, obsApp.Launch.Type);
+        Assert.Equal(AppsConfig.CurrentVersion, config.Version);
+        var obsApp = Assert.Single(config.Apps);
+        Assert.Equal("obs", obsApp.Id);
         Assert.Equal(obs.ExecutablePath, obsApp.Launch.Path);
         Assert.Equal(obs.WorkingDirectory, obsApp.Launch.WorkingDirectory);
         Assert.Equal(AppCloseBehavior.GracefulOnly, obsApp.CloseBehavior);
-        Assert.False(obsApp.AllowForceClose);
         Assert.False(obsApp.CanForceClose);
     }
 
     [Fact]
-    public void DefaultConfig_WithoutDetectedOBS_LeavesObsOutWithWarning()
+    public void DefaultConfig_WithoutDetectedOBS_IsEmptyWithWarning()
     {
         var result = DefaultAppsConfig.Create(obs: null);
-        var config = AppsConfigValidator.NormalizeAndValidate(result.Config);
 
-        Assert.Equal(["claude", "whatsapp", "discord"], config.Apps.Select(app => app.Id));
-        var warning = Assert.Single(result.Warnings);
-        Assert.Contains("OBS Studio", warning);
-        Assert.Contains("apps.json", warning);
+        Assert.Empty(AppsConfigValidator.NormalizeAndValidate(result.Config).Apps);
+        Assert.Contains("OBS Studio", Assert.Single(result.Warnings));
     }
 
     [Fact]
-    public void Store_LoadOrCreate_WritesTemplateAndLoadsExpandedPaths()
+    public void Store_MigratesVersion1KeepingEntriesTemplatesAndABackup()
     {
         using var temp = new TempDirectory();
-        var store = new AppsConfigStore(Path.Combine(temp.Path, "apps.json"));
-        var obs = new ObsInstall(
-            @"C:\Program Files\obs-studio\bin\64bit\obs64.exe",
-            @"C:\Program Files\obs-studio\bin\64bit");
+        var path = Path.Combine(temp.Path, "apps.json");
+        var original = """
+            {
+              "apps": [
+                {
+                  "id": "discord",
+                  "name": "Discord",
+                  "launch": {
+                    "type": "squirrel",
+                    "updateExe": "%LOCALAPPDATA%\\Discord\\Update.exe",
+                    "processStart": "Discord.exe"
+                  },
+                  "closeBehavior": "minimizeToTray",
+                  "allowForceClose": true
+                }
+              ]
+            }
+            """;
+        File.WriteAllText(path, original);
+        var store = new AppsConfigStore(path);
 
-        var created = store.LoadOrCreate(() => DefaultAppsConfig.Create(obs));
+        var loaded = store.LoadOrCreate(() => throw new InvalidOperationException("Must not recreate."));
 
-        Assert.True(created.Created);
-        Assert.Empty(created.Warnings);
-        Assert.True(File.Exists(store.FilePath));
-        var rawJson = File.ReadAllText(store.FilePath);
-        Assert.Contains(@"%LOCALAPPDATA%\\Discord\\Update.exe", rawJson);
-        Assert.Contains("\"closeBehavior\": \"gracefulOnly\"", rawJson);
+        Assert.Equal(AppsConfig.CurrentVersion, loaded.Config.Version);
+        Assert.Equal("discord", Assert.Single(loaded.Config.Apps).Id);
+        Assert.Equal(original, File.ReadAllText(path + ".v1.bak"));
+        Assert.Contains("%LOCALAPPDATA%", File.ReadAllText(path));
+        Assert.Contains("\"version\": 2", File.ReadAllText(path));
+    }
 
-        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var discord = created.Config.Apps.Single(app => app.Id == "discord");
-        Assert.Equal(
-            Path.GetFullPath(Path.Combine(localAppData, "Discord", "Update.exe")),
-            discord.Launch.UpdateExe,
-            ignoreCase: true);
-        Assert.DoesNotContain("%LOCALAPPDATA%", discord.Launch.UpdateExe);
+    [Fact]
+    public void Actions_AcceptOnlyFixedLocalTargets()
+    {
+        static void Validate(AppLaunchDefinition launch) => AppsConfigValidator.NormalizeAndValidate(new AppsConfig
+        {
+            Apps = [new AppDefinition { Id = "action", Name = "Action", Launch = launch }],
+        });
 
-        var loadedAgain = store.LoadOrCreate(() => throw new InvalidOperationException("Must not recreate."));
-        Assert.False(loadedAgain.Created);
-        Assert.Empty(loadedAgain.Warnings);
-        Assert.Equal(created.Config.Apps.Select(app => app.Id), loadedAgain.Config.Apps.Select(app => app.Id));
+        Validate(new() { Type = AppLaunchKind.Command, Path = @"C:\Tools\tool.exe", Arguments = ["--flag", "a b"] });
+        Validate(new() { Type = AppLaunchKind.Folder, Path = @"%USERPROFILE%\Videos" });
+        Validate(new() { Type = AppLaunchKind.Url, Url = "https://example.com/page" });
+
+        foreach (var bad in new AppLaunchDefinition[]
+        {
+            new() { Type = AppLaunchKind.Command, Path = "tool.exe" },
+            new() { Type = AppLaunchKind.Command, Path = @"C:\Tools\script.bat" },
+            new() { Type = AppLaunchKind.Command, Path = @"C:\obs\obs64.exe", Arguments = ["--startstreaming"] },
+            new() { Type = AppLaunchKind.Folder, Path = "Videos" },
+            new() { Type = AppLaunchKind.Url, Url = "file:///C:/Windows" },
+        })
+        {
+            Assert.Throws<InvalidDataException>(() => Validate(bad));
+        }
     }
 
     [Fact]

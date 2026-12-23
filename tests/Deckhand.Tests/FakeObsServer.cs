@@ -60,6 +60,17 @@ internal sealed class FakeObsServer : IAsyncDisposable
 
     public List<string> VideoInputs { get; } = ["Webcam"];
 
+    /// <summary>Source types by input name; unlisted inputs are plain WASAPI captures.</summary>
+    public Dictionary<string, string> InputKinds { get; } = [];
+
+    /// <summary>Settings that differ from the source type's defaults, as OBS reports them.</summary>
+    public Dictionary<string, Dictionary<string, object>> InputSettings { get; } = [];
+
+    /// <summary>Sources that are not part of the program output.</summary>
+    public HashSet<string> InactiveSources { get; } = [];
+
+    public HashSet<string> HiddenInMixer { get; } = [];
+
     public static async Task<FakeObsServer> StartAsync(int? port = null)
     {
         var actualPort = port ?? ApiTestHost.GetFreeTcpPort();
@@ -202,12 +213,30 @@ internal sealed class FakeObsServer : IAsyncDisposable
             case "GetInputList":
                 return Result(type, 100, new
                 {
-                    inputs = AudioInputs.Keys.Concat(VideoInputs).Select(name => new { inputName = name }),
+                    inputs = AudioInputs.Keys.Concat(VideoInputs).Select(name => new
+                    {
+                        inputName = name,
+                        unversionedInputKind = InputKinds.GetValueOrDefault(name, "wasapi_input_capture"),
+                    }),
                 });
             case "GetInputMute":
                 return AudioInputs.TryGetValue((string)data!["inputName"]!, out var muted)
                     ? Result(type, 100, new { inputMuted = muted })
                     : Result(type, 604, null);
+            case "GetSourceActive":
+                return Result(type, 100, new { videoActive = !InactiveSources.Contains((string)data!["sourceName"]!) });
+            case "GetSourcePrivateSettings":
+                return Result(type, 100, new
+                {
+                    sourceSettings = HiddenInMixer.Contains((string)data!["sourceName"]!)
+                        ? new Dictionary<string, object> { ["mixer_hidden"] = true }
+                        : [],
+                });
+            case "GetInputSettings":
+                return Result(type, 100, new
+                {
+                    inputSettings = InputSettings.GetValueOrDefault((string)data!["inputName"]!) ?? [],
+                });
             case "SetInputMute":
                 AudioInputs[(string)data!["inputName"]!] = (bool)data["inputMuted"]!;
                 break;

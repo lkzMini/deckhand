@@ -79,7 +79,7 @@ On first run the agent:
 
 1. Creates `%LOCALAPPDATA%\Deckhand\settings.json` with the default port `47470`.
 2. Creates a self-signed HTTPS certificate and stores it with its private key in the current user's certificate store (`CurrentUser\My`, subject `CN=Deckhand Agent`). No administrator rights are needed.
-3. Creates `%LOCALAPPDATA%\Deckhand\apps.json` with the default app allowlist (Claude, WhatsApp, Discord and, when detected, OBS Studio). If OBS is not found, it is left out and a message explains how to add it.
+3. Creates `%LOCALAPPDATA%\Deckhand\apps.json`. No app is preselected: the only entry is OBS Studio, when detected, because the OBS screen needs it. If OBS is not found, a message explains how to add it.
 4. Starts the HTTPS-only API on all interfaces at port `47470`.
 
 Files and state:
@@ -90,6 +90,7 @@ Files and state:
 | `%LOCALAPPDATA%\Deckhand\devices.json` | Paired devices. Contains only SHA-256 hashes of device tokens, never the tokens themselves. |
 | `%LOCALAPPDATA%\Deckhand\apps.json` | Local app allowlist (ids, names, launch definitions, close behavior and force-close permission). Never written by API clients. |
 | `%LOCALAPPDATA%\Deckhand\obs.json` | OBS WebSocket password, encrypted with DPAPI for the current Windows user. Created only when you save a password in the tray. |
+| `%LOCALAPPDATA%\Deckhand\obsdeck.json` | Order, names and visibility of the scenes, audio inputs and actions on devices. |
 | `%LOCALAPPDATA%\Deckhand\streammode.json` | Scene name and app ids for stream mode. Created when you save them in the tray. |
 | `Cert:\CurrentUser\My` | The agent certificate and private key (referenced by `certificateThumbprint` in settings). |
 
@@ -149,7 +150,7 @@ Because the certificate is pinned, its Subject Alternative Names (machine hostna
 
 The agent can launch and close only apps listed in the local allowlist `%LOCALAPPDATA%\Deckhand\apps.json`. API clients address apps by **id only**; the API never accepts paths, arguments, environment variables or commands from a client.
 
-On first run the agent generates `apps.json` with:
+A new `apps.json` contains only OBS. Version 1 files are upgraded on start and a copy is kept as `apps.json.v1.bak`. The list order is the order devices show. These are examples of entries:
 
 | Id | Name | Launch definition | Close behavior | Force close |
 | --- | --- | --- | --- | --- |
@@ -202,6 +203,7 @@ Rules:
 
 - Ids are lowercase slugs (`a-z`, digits, hyphens), unique, max 32 characters. Names are 1-64 characters.
 - `launch.type` is `msix` (`aumid`), `squirrel` (`updateExe` plus a plain executable filename in `processStart`), or `executable` (`path` plus `workingDirectory`).
+- Custom actions are launch-only and are never tracked or closed: `command` (absolute `.exe` `path`, fixed `arguments`, never OBS), `folder` (absolute `path`) and `url` (`http`/`https` `url`).
 - Environment variables such as `%LOCALAPPDATA%` in paths are expanded when loaded; generated files keep the variable form. Paths must resolve to absolute paths.
 - `closeBehavior`: `minimizeToTray` (closing hides the window and the app may stay running in the tray), `gracefulExit` (closing should exit), or `gracefulOnly` (close never escalates; used for OBS).
 - `allowForceClose` can never be enabled for `obs` or for any `gracefulOnly` app; validation rejects it at startup.
@@ -306,14 +308,16 @@ Lists the allowlist with current state and policies:
       "name": "Claude",
       "running": true,
       "closeBehavior": "minimizeToTray",
-      "forceCloseAllowed": true
+      "forceCloseAllowed": true,
+      "kind": "app"
     },
     {
       "id": "obs",
       "name": "OBS Studio",
       "running": false,
       "closeBehavior": "gracefulOnly",
-      "forceCloseAllowed": false
+      "forceCloseAllowed": false,
+      "kind": "obs"
     }
   ]
 }
@@ -385,6 +389,8 @@ All require the bearer token. The agent talks to OBS only at `127.0.0.1:4455` wi
 | `POST /api/obs/inputs/{id}/mute`, `/unmute` | Mute an audio input |
 | `POST /api/obs/stream-mode/start` | Start OBS, select the scene and start the apps chosen in the tray; never starts the stream |
 
+`inputs` lists what the OBS audio mixer shows: audio sources in the program output, not hidden in the mixer, and for window, game and browser sources only with their audio option ticked. `actions` (`stream`, `record`, `pause`, `streamMode`) and the order and names of scenes and inputs follow `obsdeck.json`.
+
 Commands are idempotent (starting a running recording does nothing) and return the same body as `GET /api/obs`:
 
 ```json
@@ -396,7 +402,8 @@ Commands are idempotent (starting a running recording does nothing) and return t
   "virtualCameraActive": false,
   "currentSceneId": "5c412a262086b9701cda0630",
   "scenes": [{ "id": "5c412a262086b9701cda0630", "name": "Game" }],
-  "inputs": [{ "id": "25d21617e095d7cc24f52542", "name": "Mic/Aux", "muted": false }]
+  "inputs": [{ "id": "25d21617e095d7cc24f52542", "name": "Mic/Aux", "muted": false }],
+  "actions": [{ "id": "stream" }, { "id": "record" }, { "id": "pause" }, { "id": "streamMode" }]
 }
 ```
 

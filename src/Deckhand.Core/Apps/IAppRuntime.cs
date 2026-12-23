@@ -41,7 +41,15 @@ public sealed record AppSummary(
     string Name,
     bool Running,
     AppCloseBehavior CloseBehavior,
-    bool ForceCloseAllowed);
+    bool ForceCloseAllowed,
+    AppKind Kind);
+
+public enum AppKind
+{
+    App,
+    Obs,
+    Action,
+}
 
 public enum AppLaunchOutcome
 {

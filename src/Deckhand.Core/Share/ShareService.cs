@@ -46,7 +46,7 @@ public sealed class ShareService(IShareRuntime runtime)
     /// Returns null unless the link is an absolute http(s) URL with a host. Links with credentials are
     /// refused because they are mostly used to disguise the real host.
     /// </summary>
-    internal static Uri? ParseLink(string? link)
+    public static Uri? ParseLink(string? link)
     {
         var trimmed = link?.Trim();
         if (string.IsNullOrEmpty(trimmed)
