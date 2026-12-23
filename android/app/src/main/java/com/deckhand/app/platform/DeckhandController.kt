@@ -1,5 +1,6 @@
 package com.deckhand.app.platform
 
+import com.deckhand.app.core.Texts
 import android.os.Handler
 import android.os.Looper
 import com.deckhand.app.core.ActionGate
@@ -351,12 +352,12 @@ class DeckhandController(
     }
 
     fun updateAddress(address: ServerAddress): String? {
-        val current = session ?: return "Pair the phone with the PC first."
+        val current = session ?: return Texts.get("deckhand_controller.pair_the_phone_with_the_pc")
         if (actionGate.busyIds().isNotEmpty() || loadState == AppListLoadState.LOADING) {
-            return "Wait for the current request to finish before changing the address."
+            return Texts.get("deckhand_controller.wait_for_the_current_request_to")
         }
         if (!sessionStore.updateAddress(address)) {
-            return "Could not save the new address. Check device storage and try again."
+            return Texts.get("deckhand_controller.could_not_save_the_new_address")
         }
         session = current.copy(address = address)
         changeSession()

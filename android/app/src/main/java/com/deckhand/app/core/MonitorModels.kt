@@ -16,8 +16,8 @@ enum class AlertLevel(val wireName: String) {
 enum class TemperatureKind(val wireName: String, val label: String) {
     CPU("cpu", "CPU"),
     GPU("gpu", "GPU"),
-    STORAGE("storage", "Drive"),
-    MOTHERBOARD("motherboard", "Motherboard"),
+    STORAGE("storage", Texts.get("monitor_models.drive")),
+    MOTHERBOARD("motherboard", Texts.get("monitor_models.motherboard")),
 }
 
 /** Whether the optional service that reads administrator-only sensors is delivering data. */
@@ -138,7 +138,7 @@ object MonitorCards {
 
     fun build(state: MonitorState): List<MonitorCard> {
         val cards = ArrayList<MonitorCard>()
-        cards.add(load("cpu", "CPU", state.cpuPercent, "Load"))
+        cards.add(load("cpu", "CPU", state.cpuPercent, Texts.get("monitor_models.load")))
         if (state.gpuName != null) {
             if (state.gpuPercent != null) {
                 cards.add(load("gpu", "GPU", state.gpuPercent, state.gpuName))
@@ -150,23 +150,23 @@ object MonitorCards {
         cards.add(
             load(
                 "memory",
-                "Memory",
+                Texts.get("monitor_models.memory"),
                 memoryPercent,
-                "${bytes(state.memoryUsedBytes.toDouble())} of ${bytes(state.memoryTotalBytes.toDouble())}",
+                Texts.get("monitor_models.of", bytes(state.memoryUsedBytes.toDouble()), bytes(state.memoryTotalBytes.toDouble())),
             ),
         )
         state.temperatures.forEachIndexed { index, reading ->
             val detail = when (reading.level) {
-                AlertLevel.CRITICAL -> "Too hot"
-                AlertLevel.WARNING -> "High"
-                AlertLevel.NORMAL -> "${reading.kind.label} temperature"
+                AlertLevel.CRITICAL -> Texts.get("monitor_models.too_hot")
+                AlertLevel.WARNING -> Texts.get("monitor_models.high")
+                AlertLevel.NORMAL -> Texts.get("monitor_models.temperature", reading.kind.label)
             }
             cards.add(MonitorCard("temperature:$index", reading.name, degrees(reading.celsius), detail, null, reading.level))
         }
         cards.add(
             MonitorCard(
                 "network",
-                "Network",
+                Texts.get("monitor_models.network"),
                 "↓ ${bytes(state.receivedBytesPerSecond)}/s",
                 "↑ ${bytes(state.sentBytesPerSecond)}/s",
                 null,
@@ -177,7 +177,7 @@ object MonitorCards {
             cards.add(
                 MonitorCard(
                     "disk:${disk.name}",
-                    "Disk ${disk.name} ${bytes((disk.totalBytes - disk.usedBytes).toDouble())} free",
+                    Texts.get("monitor_models.disk_free", disk.name, bytes((disk.totalBytes - disk.usedBytes).toDouble())),
                     "${percent(disk.activePercent)}% active",
                     "R ${bytes(disk.readBytesPerSecond)}/s  W ${bytes(disk.writeBytesPerSecond)}/s",
                     percent(share(disk.usedBytes, disk.totalBytes)),
@@ -194,13 +194,13 @@ object MonitorCards {
         val parts = ArrayList<String>()
         val errors = state.hardwareErrors
         if (errors.recentErrors > 0) {
-            parts.add("${count(errors.recentErrors, "hardware error")} in the last 7 days.")
+            parts.add(count(errors.recentErrors, Texts.get("monitor.recent_error"), Texts.get("monitor.recent_errors", errors.recentErrors)))
         }
         if (errors.recentCorrected > 0) {
-            parts.add("${count(errors.recentCorrected, "corrected hardware error")} in the last 7 days.")
+            parts.add(count(errors.recentCorrected, Texts.get("monitor.corrected_error"), Texts.get("monitor.corrected_errors", errors.recentCorrected)))
         }
         for (reading in state.temperatures.filter { it.level != AlertLevel.NORMAL }) {
-            parts.add("${reading.name} is at ${degrees(reading.celsius)}.")
+            parts.add(Texts.get("monitor_models.is_at", reading.name, degrees(reading.celsius)))
         }
         return if (parts.isEmpty()) null else parts.joinToString(" ")
     }
@@ -209,16 +209,16 @@ object MonitorCards {
     fun sensorNotice(service: SensorService): String? = when (service) {
         SensorService.CONNECTED -> null
         SensorService.NOT_RUNNING ->
-            "CPU and drive temperatures need the optional sensor service, which is not running on the PC."
+            Texts.get("monitor_models.cpu_and_drive_temperatures_need_the")
         SensorService.DRIVER_MISSING ->
-            "The sensor service is running, but CPU temperatures need the PawnIO driver on the PC."
+            Texts.get("monitor_models.the_sensor_service_is_running_but")
     }
 
     fun eventsText(errors: HardwareErrors, timeZone: TimeZone, locale: Locale): String = when {
-        !errors.available -> "The PC could not read its hardware error log."
-        errors.events.isEmpty() -> "Windows has not logged any hardware error in the last 30 days."
+        !errors.available -> Texts.get("monitor_models.the_pc_could_not_read_its")
+        errors.events.isEmpty() -> Texts.get("monitor_models.windows_has_not_logged_any_hardware")
         else -> errors.events.joinToString("\n\n") { event ->
-            "${localTime(event.timeUtc, timeZone, locale)}\n${event.description} (event ${event.eventId})"
+            Texts.get("monitor_models.event", localTime(event.timeUtc, timeZone, locale), event.description, event.eventId)
         }
     }
 
@@ -236,16 +236,16 @@ object MonitorCards {
 
     private fun hardwareErrorCard(errors: HardwareErrors): MonitorCard {
         val value = when {
-            !errors.available -> "Unknown"
-            errors.events.isEmpty() -> "None"
+            !errors.available -> Texts.get("monitor_models.unknown")
+            errors.events.isEmpty() -> Texts.get("monitor_models.none")
             else -> errors.events.size.toString()
         }
         val detail = when {
-            !errors.available -> "Log not readable"
-            errors.events.isEmpty() -> "WHEA, last 30 days"
-            else -> "Tap for details"
+            !errors.available -> Texts.get("monitor_models.log_not_readable")
+            errors.events.isEmpty() -> Texts.get("monitor_models.whea_last_30_days")
+            else -> Texts.get("monitor_models.tap_for_details")
         }
-        return MonitorCard(KEY_HARDWARE_ERRORS, "Hardware errors", value, detail, null, errors.level, opensDetails = true)
+        return MonitorCard(KEY_HARDWARE_ERRORS, Texts.get("monitor_models.hardware_errors"), value, detail, null, errors.level, opensDetails = true)
     }
 
     private fun load(key: String, title: String, value: Double, detail: String): MonitorCard {
@@ -273,5 +273,5 @@ object MonitorCards {
 
     private fun degrees(celsius: Double): String = "${Math.round(celsius)} °C"
 
-    private fun count(value: Long, noun: String): String = if (value == 1L) "1 $noun" else "$value ${noun}s"
+    private fun count(value: Long, one: String, many: String): String = if (value == 1L) one else many
 }

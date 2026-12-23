@@ -93,21 +93,20 @@ object UpdateLogic {
         if (ids.isEmpty() || !selectableIds(state).containsAll(ids)) return null
         val names = state.items.filter { it.id in ids }.map { it.name }
         val shown = names.take(NAMES_SHOWN).joinToString("\n") { "• $it" }
-        val more = if (names.size > NAMES_SHOWN) "\n…and ${names.size - NAMES_SHOWN} more" else ""
+        val more = if (names.size > NAMES_SHOWN) Texts.get("winget_models.and_more", names.size - NAMES_SHOWN) else ""
         return Confirmation(
-            if (names.size == 1) "Update this app?" else "Update ${names.size} apps?",
-            "$shown$more\n\nRunning apps may be closed. Windows may ask for administrator permission on the PC; " +
-                "approve it there.",
-            "Update",
+            if (names.size == 1) Texts.get("winget_models.update_this_app") else Texts.get("winget_models.update_apps", names.size),
+            Texts.get("winget_models.running_apps_may_be_closed_windows", shown, more),
+            Texts.get("winget_models.update"),
         )
     }
 
     fun everythingConfirmation(state: WingetState, ids: Set<String>): Confirmation? {
         if (!isEverything(state, ids)) return null
         return Confirmation(
-            "Really update everything?",
-            "This is every pending update (${ids.size}). It can take a long time and interrupt what runs on the PC.",
-            "Update everything",
+            Texts.get("winget_models.really_update_everything"),
+            Texts.get("winget_models.this_is_every_pending_update_it", ids.size),
+            Texts.get("winget_models.update_everything"),
         )
     }
 
@@ -116,25 +115,25 @@ object UpdateLogic {
     /** Null while there is nothing to say about the item. */
     fun statusText(item: UpdateItem): String? = when (item.status) {
         UpdateStatus.AVAILABLE -> null
-        UpdateStatus.QUEUED -> "Waiting"
-        UpdateStatus.UPGRADING -> "Updating… Check the PC for a permission prompt."
-        UpdateStatus.DONE -> "Updated"
-        UpdateStatus.RESTART_REQUIRED -> "Updated. Restart the PC to finish."
-        UpdateStatus.CANCELLED -> "Skipped"
+        UpdateStatus.QUEUED -> Texts.get("winget_models.waiting")
+        UpdateStatus.UPGRADING -> Texts.get("winget_models.updating_check_the_pc_for_a")
+        UpdateStatus.DONE -> Texts.get("winget_models.updated")
+        UpdateStatus.RESTART_REQUIRED -> Texts.get("winget_models.updated_restart_the_pc_to_finish")
+        UpdateStatus.CANCELLED -> Texts.get("winget_models.skipped")
         UpdateStatus.FAILED -> ErrorMapper.codeMessage(item.errorCode)
     }
 
     /** One line about the whole job for the banner, or null. */
     fun summary(state: WingetState): String? = when (state.phase) {
-        WingetPhase.SCANNING -> "Looking for updates on the PC…"
+        WingetPhase.SCANNING -> Texts.get("winget_models.looking_for_updates_on_the_pc")
         WingetPhase.UPGRADING -> {
             val current = state.items.firstOrNull { it.status == UpdateStatus.UPGRADING }
             val waiting = state.items.count { it.status == UpdateStatus.QUEUED }
             val name = current?.name ?: "apps"
             when {
-                state.cancelling -> "Finishing $name. The rest is skipped."
-                waiting == 0 -> "Updating $name."
-                else -> "Updating $name. $waiting more to go."
+                state.cancelling -> Texts.get("winget_models.finishing_the_rest_is_skipped", name)
+                waiting == 0 -> Texts.get("winget_models.updating", name)
+                else -> Texts.get("winget_models.updating_more_to_go", name, waiting)
             }
         }
         WingetPhase.IDLE -> state.scanError?.let { ErrorMapper.codeMessage(it) }

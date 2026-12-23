@@ -25,7 +25,7 @@ object ServerAddressParser {
     fun parse(rawHost: String?, rawPort: String?): AddressValidation {
         val originalHost = rawHost?.trim().orEmpty()
         if (originalHost.isEmpty()) {
-            return AddressValidation.Invalid("Enter the PC's IP address.")
+            return AddressValidation.Invalid(Texts.get("server_address.enter_the_pc_s_ip_address"))
         }
         if (originalHost.any { it.isWhitespace() } ||
             originalHost.contains("://") ||
@@ -35,39 +35,39 @@ object ServerAddressParser {
             originalHost.contains('#') ||
             originalHost.contains(',')
         ) {
-            return AddressValidation.Invalid("Enter only the PC's IP address (no https://, port, or path).")
+            return AddressValidation.Invalid(Texts.get("server_address.enter_only_the_pc_s_ip"))
         }
 
         var host = originalHost
         if (host.startsWith("[") || host.endsWith("]")) {
             if (!host.startsWith("[") || !host.endsWith("]")) {
-                return AddressValidation.Invalid("Enter a valid IP address.")
+                return AddressValidation.Invalid(Texts.get("server_address.enter_a_valid_ip_address"))
             }
             host = host.substring(1, host.length - 1)
             if (host.isEmpty()) {
-                return AddressValidation.Invalid("Enter the PC's IP address.")
+                return AddressValidation.Invalid(Texts.get("server_address.enter_the_pc_s_ip_address"))
             }
         }
 
         val normalizedHost = when {
             host.contains(':') -> {
                 if (!isIpv6Literal(host)) {
-                    return AddressValidation.Invalid("Enter a valid IPv6 address without a port; the port has its own field.")
+                    return AddressValidation.Invalid(Texts.get("server_address.enter_a_valid_ipv6_address_without"))
                 }
                 host.lowercase(Locale.ROOT)
             }
             isIpv4(host) -> host
             host.all { it in '0'..'9' || it == '.' } ->
-                return AddressValidation.Invalid("Enter a valid IPv4 address or host name.")
+                return AddressValidation.Invalid(Texts.get("server_address.enter_a_valid_ipv4_address_or"))
             host.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '-' || it == '.' } -> {
                 val lower = host.lowercase(Locale.ROOT)
                 if (!isHostname(lower)) {
-                    return AddressValidation.Invalid("Enter a valid IP address or host name.")
+                    return AddressValidation.Invalid(Texts.get("server_address.enter_a_valid_ip_address_or"))
                 }
                 lower
             }
             else -> {
-                return AddressValidation.Invalid("Enter a valid IP address or host name.")
+                return AddressValidation.Invalid(Texts.get("server_address.enter_a_valid_ip_address_or"))
             }
         }
 
@@ -76,13 +76,13 @@ object ServerAddressParser {
             ServerAddress.DEFAULT_PORT
         } else {
             if (!portText.all { it in '0'..'9' }) {
-                return AddressValidation.Invalid("Enter a port number between 1 and 65535.")
+                return AddressValidation.Invalid(Texts.get("server_address.enter_a_port_number_between_1"))
             }
             portText.toIntOrNull()
-                ?: return AddressValidation.Invalid("Enter a port number between 1 and 65535.")
+                ?: return AddressValidation.Invalid(Texts.get("server_address.enter_a_port_number_between_1"))
         }
         if (port !in 1..65535) {
-            return AddressValidation.Invalid("Enter a port number between 1 and 65535.")
+            return AddressValidation.Invalid(Texts.get("server_address.enter_a_port_number_between_1"))
         }
         return AddressValidation.Valid(ServerAddress(normalizedHost, port))
     }

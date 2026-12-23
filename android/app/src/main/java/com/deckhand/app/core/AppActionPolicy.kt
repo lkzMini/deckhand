@@ -17,23 +17,23 @@ object AppActionPolicy {
     }
 
     fun confirmationTitle(action: AppAction): String = when (action) {
-        AppAction.FORCE_CLOSE -> "Confirm force close"
-        else -> "Confirm close"
+        AppAction.FORCE_CLOSE -> Texts.get("app_action_policy.confirm_force_close")
+        else -> Texts.get("app_action_policy.confirm_close")
     }
 
     fun confirmationMessage(app: AppItem, action: AppAction): String? = when {
         !requiresConfirmation(app, action) -> null
         action == AppAction.FORCE_CLOSE ->
-            "Force close ${app.name}? Unsaved work will be lost and the app will be terminated immediately."
+            Texts.get("app_action_policy.force_close_unsaved_work_will_be", app.name)
         app.id == "obs" ->
-            "Close ${app.name}? The PC refuses if OBS is recording or streaming, or if its state cannot be checked."
+            Texts.get("app_action_policy.close_the_pc_refuses_if_obs", app.name)
         else ->
-            "Close ${app.name}? It will be asked to exit normally and will not be force closed."
+            Texts.get("app_action_policy.close_it_will_be_asked_to", app.name)
     }
 
     fun confirmationPositiveLabel(action: AppAction): String = when (action) {
-        AppAction.FORCE_CLOSE -> "Force close"
-        else -> "Close"
+        AppAction.FORCE_CLOSE -> Texts.get("app_action_policy.force_close")
+        else -> Texts.get("app_action_policy.close")
     }
 }
 
@@ -47,21 +47,21 @@ object AppListLogic {
 
     fun successMessage(appName: String, action: AppAction, outcome: String): String = when (action) {
         AppAction.LAUNCH -> when (outcome) {
-            "started" -> "$appName launched."
-            "broughtToFront" -> "$appName brought to the front."
-            "alreadyRunning" -> "$appName is already running; no second instance was started."
+            "started" -> Texts.get("app_action_policy.launched", appName)
+            "broughtToFront" -> Texts.get("app_action_policy.brought_to_the_front", appName)
+            "alreadyRunning" -> Texts.get("app_action_policy.is_already_running_no_second_instance", appName)
             else -> "$appName: $outcome"
         }
         AppAction.CLOSE -> when (outcome) {
-            "closed" -> "$appName closed."
-            "runningInTray" -> "$appName is still running in the tray."
-            "stillRunning" -> "$appName did not close within a few seconds and is still running."
-            "alreadyStopped" -> "$appName was already stopped."
+            "closed" -> Texts.get("app_action_policy.closed", appName)
+            "runningInTray" -> Texts.get("app_action_policy.is_still_running_in_the_tray", appName)
+            "stillRunning" -> Texts.get("app_action_policy.did_not_close_within_a_few", appName)
+            "alreadyStopped" -> Texts.get("app_action_policy.was_already_stopped", appName)
             else -> "$appName: $outcome"
         }
         AppAction.FORCE_CLOSE -> when (outcome) {
-            "forceClosed" -> "$appName force closed."
-            "alreadyStopped" -> "$appName was already stopped."
+            "forceClosed" -> Texts.get("app_action_policy.force_closed", appName)
+            "alreadyStopped" -> Texts.get("app_action_policy.was_already_stopped", appName)
             else -> "$appName: $outcome"
         }
     }

@@ -1,5 +1,6 @@
 package com.deckhand.app
 
+import com.deckhand.app.core.Texts
 import android.app.Activity
 import android.content.Intent
 import android.os.Build
@@ -70,7 +71,7 @@ class PairingActivity : Activity(), ControllerListener {
         val defaultHost = existing?.address?.host ?: ""
         val defaultPort = existing?.address?.port?.toString() ?: ServerAddress.DEFAULT_PORT.toString()
         val defaultName = existing?.deviceName
-            ?: (Build.MODEL ?: "").trim().take(64).ifEmpty { "Android device" }
+            ?: (Build.MODEL ?: "").trim().take(64).ifEmpty { Texts.get("pairing_activity.android_device") }
 
         if (savedInstanceState == null) {
             hostInput.setText(defaultHost)

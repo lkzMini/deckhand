@@ -3,10 +3,10 @@ package com.deckhand.app.core
 import org.json.JSONObject
 
 enum class PowerAction(val wireName: String, val title: String) {
-    LOCK("lock", "Lock"),
-    SLEEP("sleep", "Sleep"),
-    RESTART("restart", "Restart"),
-    SHUT_DOWN("shutdown", "Shut down"),
+    LOCK("lock", Texts.get("pc_models.lock")),
+    SLEEP("sleep", Texts.get("pc_models.sleep")),
+    RESTART("restart", Texts.get("pc_models.restart")),
+    SHUT_DOWN("shutdown", Texts.get("pc_models.shut_down")),
 }
 
 data class PendingPower(val action: PowerAction, val secondsRemaining: Long)
@@ -62,10 +62,10 @@ object PcTiles {
     private class MediaTile(val key: String, val icon: TileIcon, val title: String, val path: String)
 
     private val media = listOf(
-        MediaTile("media:play", TileIcon.PLAY_PAUSE, "Play / pause", "/api/audio/media/play-pause"),
-        MediaTile("media:previous", TileIcon.PREVIOUS, "Previous", "/api/audio/media/previous"),
-        MediaTile("media:next", TileIcon.NEXT, "Next", "/api/audio/media/next"),
-        MediaTile("media:stop", TileIcon.STOP, "Stop", "/api/audio/media/stop"),
+        MediaTile("media:play", TileIcon.PLAY_PAUSE, Texts.get("pc_models.play_pause"), "/api/audio/media/play-pause"),
+        MediaTile("media:previous", TileIcon.PREVIOUS, Texts.get("pc_models.previous"), "/api/audio/media/previous"),
+        MediaTile("media:next", TileIcon.NEXT, Texts.get("pc_models.next"), "/api/audio/media/next"),
+        MediaTile("media:stop", TileIcon.STOP, Texts.get("pc_models.stop"), "/api/audio/media/stop"),
     )
 
     fun build(state: PcState, busyKeys: Set<String>, live: Boolean): List<DeckTile> {
@@ -76,19 +76,19 @@ object PcTiles {
         }
 
         when (state.output?.muted) {
-            null -> add(KEY_OUTPUT, TileIcon.VOLUME_OFF, "Sound", "No output device", TileTone.NORMAL, enabled = false)
-            true -> add(KEY_OUTPUT, TileIcon.VOLUME_OFF, "Sound", "Muted", TileTone.WARNING)
-            false -> add(KEY_OUTPUT, TileIcon.VOLUME, "Sound", "On", TileTone.NORMAL)
+            null -> add(KEY_OUTPUT, TileIcon.VOLUME_OFF, Texts.get("pc_models.sound"), Texts.get("pc_models.no_output_device"), TileTone.NORMAL, enabled = false)
+            true -> add(KEY_OUTPUT, TileIcon.VOLUME_OFF, Texts.get("pc_models.sound"), Texts.get("pc_models.muted"), TileTone.WARNING)
+            false -> add(KEY_OUTPUT, TileIcon.VOLUME, Texts.get("pc_models.sound"), Texts.get("pc_models.on"), TileTone.NORMAL)
         }
         when (state.microphoneMuted) {
             null ->
-                add(KEY_MICROPHONE, TileIcon.MICROPHONE_OFF, "Microphone", "No microphone", TileTone.NORMAL, enabled = false)
-            true -> add(KEY_MICROPHONE, TileIcon.MICROPHONE_OFF, "Microphone", "Muted", TileTone.WARNING)
-            false -> add(KEY_MICROPHONE, TileIcon.MICROPHONE, "Microphone", "On", TileTone.NORMAL)
+                add(KEY_MICROPHONE, TileIcon.MICROPHONE_OFF, Texts.get("pc_models.microphone"), Texts.get("pc_models.no_microphone"), TileTone.NORMAL, enabled = false)
+            true -> add(KEY_MICROPHONE, TileIcon.MICROPHONE_OFF, Texts.get("pc_models.microphone"), Texts.get("pc_models.muted"), TileTone.WARNING)
+            false -> add(KEY_MICROPHONE, TileIcon.MICROPHONE, Texts.get("pc_models.microphone"), Texts.get("pc_models.on"), TileTone.NORMAL)
         }
-        for (item in media) add(item.key, item.icon, item.title, "Media", TileTone.NORMAL)
-        add(KEY_SEND, TileIcon.SEND, "Send to PC", "Link or text", TileTone.NORMAL)
-        add(KEY_UPDATES, TileIcon.UPDATES, "App updates", "winget", TileTone.NORMAL)
+        for (item in media) add(item.key, item.icon, item.title, Texts.get("pc_models.media"), TileTone.NORMAL)
+        add(KEY_SEND, TileIcon.SEND, Texts.get("pc_models.send_to_pc"), Texts.get("pc_models.link_or_text"), TileTone.NORMAL)
+        add(KEY_UPDATES, TileIcon.UPDATES, Texts.get("pc_models.app_updates"), "winget", TileTone.NORMAL)
         for (action in enumValues<PowerAction>()) {
             val pending = state.pendingPower?.action == action
             // Locking is harmless and stays available while something else is pending.
@@ -103,7 +103,7 @@ object PcTiles {
                 powerKey(action),
                 icon,
                 action.title,
-                if (pending) "Pending" else "PC",
+                if (pending) Texts.get("pc_models.pending") else "PC",
                 if (pending) TileTone.WARNING else TileTone.NORMAL,
                 enabled,
             )
@@ -131,37 +131,35 @@ object PcTiles {
         val pending = state.pendingPower
         if (pending != null) {
             val verb = when (pending.action) {
-                PowerAction.LOCK -> "locks"
-                PowerAction.SLEEP -> "goes to sleep"
-                PowerAction.RESTART -> "restarts"
-                PowerAction.SHUT_DOWN -> "shuts down"
+                PowerAction.LOCK -> Texts.get("pc_models.locks")
+                PowerAction.SLEEP -> Texts.get("pc_models.goes_to_sleep")
+                PowerAction.RESTART -> Texts.get("pc_models.restarts")
+                PowerAction.SHUT_DOWN -> Texts.get("pc_models.shuts_down")
             }
-            return "The PC $verb in ${pending.secondsRemaining} s."
+            return Texts.get("pc_models.the_pc_in_s", verb, pending.secondsRemaining)
         }
         val failure = state.powerFailure ?: return null
-        return "${failure.action.title} did not happen. ${ErrorMapper.codeMessage(failure.errorCode)}"
+        return Texts.get("pc_models.did_not_happen", failure.action.title, ErrorMapper.codeMessage(failure.errorCode))
     }
 
     private fun powerKey(action: PowerAction): String = "power:${action.wireName}"
 
     private fun confirmation(action: PowerAction): Confirmation = when (action) {
-        PowerAction.LOCK -> Confirmation("Lock the PC?", "You need your PIN or password to use it again.", "Lock")
+        PowerAction.LOCK -> Confirmation(Texts.get("pc_models.lock_the_pc"), Texts.get("pc_models.you_need_your_pin_or_password"), Texts.get("pc_models.lock"))
         PowerAction.SLEEP -> Confirmation(
-            "Put the PC to sleep?",
-            "Deckhand cannot reach the PC until someone wakes it up.",
-            "Sleep",
+            Texts.get("pc_models.put_the_pc_to_sleep"),
+            Texts.get("pc_models.deckhand_cannot_reach_the_pc_until"),
+            Texts.get("pc_models.sleep"),
         )
         PowerAction.RESTART -> Confirmation(
-            "Restart the PC?",
-            "It restarts after 30 seconds. Until then you can cancel here or from the PC tray. " +
-                "Apps with unsaved work may hold it.",
-            "Restart",
+            Texts.get("pc_models.restart_the_pc"),
+            Texts.get("pc_models.it_restarts_after_30_seconds_until"),
+            Texts.get("pc_models.restart"),
         )
         PowerAction.SHUT_DOWN -> Confirmation(
-            "Shut down the PC?",
-            "It shuts down after 30 seconds. Until then you can cancel here or from the PC tray. " +
-                "Apps with unsaved work may hold it.",
-            "Shut down",
+            Texts.get("pc_models.shut_down_the_pc"),
+            Texts.get("pc_models.it_shuts_down_after_30_seconds"),
+            Texts.get("pc_models.shut_down"),
         )
     }
 }

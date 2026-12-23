@@ -204,6 +204,10 @@ Milestones are done; the current work turns Deckhand into a finished product. Se
 
 - Never lock, sleep, restart, shut down, press media keys, change the clipboard, toggle startup or apply upgrades on the user's PC during development. Use the fakes. A winget scan and reading the audio state are harmless.
 
+## UI texts
+
+No UI text is hardcoded: PC window `Strings/en-US/Resources.resw`, tray `Strings.resx`, Android screens `res/values/strings.xml`, Android core logic `src/main/resources/com/deckhand/app/strings.properties` through `Texts.get`.
+
 ## Repository layout
 
 ```

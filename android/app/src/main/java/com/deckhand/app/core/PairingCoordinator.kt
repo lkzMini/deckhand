@@ -81,12 +81,12 @@ class PairingCoordinator(private val sessionStore: SessionStore) {
 
     fun beginObservation(address: ServerAddress, rawCode: String?, rawDeviceName: String?): String? {
         if (state !is PairingState.Idle) {
-            return "A pairing step is already in progress."
+            return Texts.get("pairing_coordinator.a_pairing_step_is_already_in")
         }
         val code = PairingInput.normalizeCode(rawCode)
-            ?: return "Enter the 8-character one-time code shown on the PC (for example ABCD-EFGH)."
+            ?: return Texts.get("pairing_coordinator.enter_the_8_character_one_time")
         val deviceName = PairingInput.normalizeDeviceName(rawDeviceName)
-            ?: return "Device name must be 1 to 64 characters with no control characters."
+            ?: return Texts.get("pairing_coordinator.device_name_must_be_1_to")
         pending = PendingInput(address, code, deviceName)
         state = PairingState.Observing(address)
         return null
@@ -169,7 +169,7 @@ class PairingCoordinator(private val sessionStore: SessionStore) {
                             deviceName = response.deviceName,
                         )
                         if (!sessionStore.save(session)) {
-                            fail("The pairing response could not be stored securely on this device. Check storage and pair again.")
+                            fail(Texts.get("pairing_coordinator.the_pairing_response_could_not_be"))
                         } else {
                             pending = null
                             state = PairingState.Paired(session)

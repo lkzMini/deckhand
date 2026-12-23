@@ -61,74 +61,74 @@ enum class ErrorContext {
 object ErrorMapper {
     /** Fixed texts for known error codes; server-provided messages are never shown. */
     private val commandMessages = mapOf(
-        "confirmation_required" to "The PC needs a confirmation for this action. Try again.",
-        "obs_streaming" to "OBS is streaming. Stop the stream first.",
-        "obs_recording" to "OBS is recording. Stop the recording first.",
+        "confirmation_required" to Texts.get("errors.the_pc_needs_a_confirmation_for"),
+        "obs_streaming" to Texts.get("errors.obs_is_streaming_stop_the_stream"),
+        "obs_recording" to Texts.get("errors.obs_is_recording_stop_the_recording"),
         "obs_replay_buffer_active" to
-            "The OBS replay buffer is active and may hold unsaved footage. Stop it in OBS on the PC first.",
-        "obs_virtual_camera_active" to "The OBS virtual camera is in use. Stop it in OBS on the PC first.",
+            Texts.get("errors.the_obs_replay_buffer_is_active"),
+        "obs_virtual_camera_active" to Texts.get("errors.the_obs_virtual_camera_is_in"),
         "obs_state_unverified" to
-            "OBS is running but the PC cannot check whether it is recording or streaming, so nothing was done.",
-        "obs_not_running" to "OBS is not running.",
+            Texts.get("errors.obs_is_running_but_the_pc"),
+        "obs_not_running" to Texts.get("errors.obs_is_not_running"),
         "obs_password_required" to
-            "OBS needs its WebSocket password. Enter it on the PC: Deckhand, Settings.",
+            Texts.get("errors.obs_needs_its_websocket_password_enter"),
         "obs_authentication_failed" to
-            "OBS rejected the saved password. Update it on the PC: Deckhand, Settings.",
-        "obs_unavailable" to "OBS did not answer. Check that its WebSocket server is enabled.",
-        "obs_scene_not_found" to "That scene is no longer in OBS.",
-        "obs_input_not_found" to "That audio input is no longer in OBS.",
-        "obs_not_recording" to "OBS is not recording.",
-        "obs_request_failed" to "OBS refused the request. Check OBS on the PC.",
-        "stream_mode_not_configured" to "Set up stream mode on the PC first: Deckhand, OBS deck.",
-        "stream_mode_no_obs" to "OBS is not in the PC's allowlist, so stream mode cannot start it.",
-        "launch_failed" to "The PC could not launch that app.",
-        "power_action_pending" to "Another power action is already pending.",
-        "power_failed" to "Windows refused it.",
-        "upgrade_running" to "An app update is still running on the PC. Wait until it finishes.",
-        "nothing_to_cancel" to "There is nothing left to cancel.",
-        "audio_device_missing" to "The PC has no such audio device.",
-        "audio_failed" to "Windows could not change the audio.",
-        "invalid_link" to "Only complete http and https links can be opened.",
-        "invalid_text" to "The text is empty or too long.",
-        "share_failed" to "Windows could not complete it. Try again.",
-        "winget_busy" to "The PC is already working on updates.",
-        "winget_selection_invalid" to "The list of updates changed. Check for updates again.",
-        "confirm_all_required" to "Updating everything needs a second confirmation.",
-        "winget_unavailable" to "winget could not be started on the PC.",
-        "winget_failed" to "winget could not list the updates.",
-        "obs_running" to "Close OBS first.",
-        "app_in_use" to "The app is in use. Close it on the PC and try again.",
-        "installer_busy" to "Another installation is running on the PC.",
-        "restart_first" to "Restart the PC and try again.",
-        "disk_full" to "The PC has no free space.",
-        "declined_on_pc" to "It was cancelled on the PC.",
-        "download_failed" to "The download failed.",
-        "hash_mismatch" to "The download did not match its published hash, so it was not installed.",
-        "not_applicable" to "winget found no matching update for this app.",
-        "install_failed" to "The installer failed or was cancelled on the PC.",
-        "obs_result_unknown" to "The connection to OBS was lost. Check its state before trying again.",
+            Texts.get("errors.obs_rejected_the_saved_password_update"),
+        "obs_unavailable" to Texts.get("errors.obs_did_not_answer_check_that"),
+        "obs_scene_not_found" to Texts.get("errors.that_scene_is_no_longer_in"),
+        "obs_input_not_found" to Texts.get("errors.that_audio_input_is_no_longer"),
+        "obs_not_recording" to Texts.get("errors.obs_is_not_recording"),
+        "obs_request_failed" to Texts.get("errors.obs_refused_the_request_check_obs"),
+        "stream_mode_not_configured" to Texts.get("errors.set_up_stream_mode_on_the"),
+        "stream_mode_no_obs" to Texts.get("errors.obs_is_not_in_the_pc"),
+        "launch_failed" to Texts.get("errors.the_pc_could_not_launch_that"),
+        "power_action_pending" to Texts.get("errors.another_power_action_is_already_pending"),
+        "power_failed" to Texts.get("errors.windows_refused_it"),
+        "upgrade_running" to Texts.get("errors.an_app_update_is_still_running"),
+        "nothing_to_cancel" to Texts.get("errors.there_is_nothing_left_to_cancel"),
+        "audio_device_missing" to Texts.get("errors.the_pc_has_no_such_audio"),
+        "audio_failed" to Texts.get("errors.windows_could_not_change_the_audio"),
+        "invalid_link" to Texts.get("errors.only_complete_http_and_https_links"),
+        "invalid_text" to Texts.get("errors.the_text_is_empty_or_too"),
+        "share_failed" to Texts.get("errors.windows_could_not_complete_it_try"),
+        "winget_busy" to Texts.get("errors.the_pc_is_already_working_on"),
+        "winget_selection_invalid" to Texts.get("errors.the_list_of_updates_changed_check"),
+        "confirm_all_required" to Texts.get("errors.updating_everything_needs_a_second_confirmation"),
+        "winget_unavailable" to Texts.get("errors.winget_could_not_be_started_on"),
+        "winget_failed" to Texts.get("errors.winget_could_not_list_the_updates"),
+        "obs_running" to Texts.get("errors.close_obs_first"),
+        "app_in_use" to Texts.get("errors.the_app_is_in_use_close"),
+        "installer_busy" to Texts.get("errors.another_installation_is_running_on_the"),
+        "restart_first" to Texts.get("errors.restart_the_pc_and_try_again"),
+        "disk_full" to Texts.get("errors.the_pc_has_no_free_space"),
+        "declined_on_pc" to Texts.get("errors.it_was_cancelled_on_the_pc"),
+        "download_failed" to Texts.get("errors.the_download_failed"),
+        "hash_mismatch" to Texts.get("errors.the_download_did_not_match_its"),
+        "not_applicable" to Texts.get("errors.winget_found_no_matching_update_for"),
+        "install_failed" to Texts.get("errors.the_installer_failed_or_was_cancelled"),
+        "obs_result_unknown" to Texts.get("errors.the_connection_to_obs_was_lost"),
     )
 
     /** Text for an error code inside a state response, such as one failed update out of several. */
-    fun codeMessage(code: String?): String = commandMessages[code] ?: "The PC could not complete it."
+    fun codeMessage(code: String?): String = commandMessages[code] ?: Texts.get("errors.the_pc_could_not_complete_it")
 
     fun networkMessage(kind: NetworkFailureKind, address: ServerAddress): String = when (kind) {
         NetworkFailureKind.UNKNOWN_HOST ->
-            "Cannot find the PC at ${address.host}. Check the IP address and Wi-Fi."
+            Texts.get("errors.cannot_find_the_pc_at_check", address.host)
         NetworkFailureKind.CONNECTION_REFUSED ->
-            "The PC refused the connection on port ${address.port}. Make sure the Deckhand agent is running and listening on that port."
+            Texts.get("errors.the_pc_refused_the_connection_on", address.port)
         NetworkFailureKind.TIMEOUT ->
-            "The PC did not respond. Check that it is on, on the same Wi-Fi, and reachable at ${address.baseUrl}."
+            Texts.get("errors.the_pc_did_not_respond_check", address.baseUrl)
         NetworkFailureKind.NO_ROUTE ->
-            "No network route to the PC. Check Wi-Fi and the PC's IP address."
+            Texts.get("errors.no_network_route_to_the_pc")
         NetworkFailureKind.PIN_MISMATCH ->
-            "The PC presented a different certificate than the pinned one. Nothing was sent. If the PC's certificate was replaced, pair again."
+            Texts.get("errors.the_pc_presented_a_different_certificate")
         NetworkFailureKind.TLS_ERROR ->
-            "Could not establish a secure connection to the PC. Check that the address and port belong to the Deckhand agent."
+            Texts.get("errors.could_not_establish_a_secure_connection")
         NetworkFailureKind.INVALID_RESPONSE ->
-            "The PC sent an unexpected response. Make sure the address and port belong to the Deckhand agent."
+            Texts.get("errors.the_pc_sent_an_unexpected_response")
         NetworkFailureKind.NETWORK_ERROR ->
-            "Network error while contacting the PC. Check Wi-Fi and try again."
+            Texts.get("errors.network_error_while_contacting_the_pc")
     }
 
     fun httpMessage(
@@ -141,39 +141,39 @@ object ErrorMapper {
         val code = error?.error
         return when {
             statusCode == 400 && code == "invalid_device_name" ->
-                "Device name must be 1 to 64 characters with no control characters."
+                Texts.get("errors.device_name_must_be_1_to")
             statusCode == 401 && (context == ErrorContext.PAIR || code == "invalid_code") ->
-                "The pairing code is wrong, expired, or no longer valid. In Deckhand on the PC, create a new code and try again."
+                Texts.get("errors.the_pairing_code_is_wrong_expired")
             statusCode == 401 ->
-                "This device's token is missing, invalid, or revoked. Pair again."
+                Texts.get("errors.this_device_s_token_is_missing")
             statusCode == 403 && code == "force_close_not_allowed" ->
-                "Force close is not allowed for this app."
+                Texts.get("errors.force_close_is_not_allowed_for")
             code != null && commandMessages.containsKey(code) -> commandMessages.getValue(code)
             statusCode == 403 ->
-                "The PC refused this request."
+                Texts.get("errors.the_pc_refused_this_request")
             statusCode == 404 && code == "app_not_found" ->
-                "That app is not in the PC's allowlist. Refresh the app list."
+                Texts.get("errors.that_app_is_not_in_the")
             statusCode == 404 ->
-                "The PC did not recognize that request. Check the address and port belong to the Deckhand agent."
+                Texts.get("errors.the_pc_did_not_recognize_that")
             statusCode == 429 -> {
                 val seconds = error?.retryAfterSeconds ?: retryAfterHeaderSeconds
                 if (seconds != null) {
-                    "Too many attempts. Wait $seconds seconds and try again."
+                    Texts.get("errors.too_many_attempts_wait_seconds_and", seconds)
                 } else {
-                    "Too many attempts. Wait a minute and try again."
+                    Texts.get("errors.too_many_attempts_wait_a_minute")
                 }
             }
             statusCode == 500 && code == "close_failed" ->
-                "The PC could not close that app."
+                Texts.get("errors.the_pc_could_not_close_that")
             statusCode == 500 && code == "force_close_failed" ->
-                "The PC could not force close that app."
+                Texts.get("errors.the_pc_could_not_force_close")
             statusCode in 500..599 ->
-                "The PC agent could not complete the request. Check Deckhand on the PC and try again."
+                Texts.get("errors.the_pc_agent_could_not_complete")
             else ->
-                "The PC returned an unexpected response (HTTP $statusCode). Make sure the address and port belong to the Deckhand agent."
+                Texts.get("errors.the_pc_returned_an_unexpected_response", statusCode)
         }
     }
 
     fun invalidResponseMessage(): String =
-        "The PC sent an unexpected response. Make sure the address and port belong to the Deckhand agent."
+        Texts.get("errors.the_pc_sent_an_unexpected_response")
 }

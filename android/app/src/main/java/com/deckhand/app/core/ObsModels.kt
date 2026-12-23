@@ -195,27 +195,27 @@ object DeckTiles {
                 KEY_STREAM -> {
                     when {
                         studio.reconnecting ->
-                            add(KEY_STREAM, TileIcon.STREAM, action.label ?: "Stream", "Reconnecting…", TileTone.WARNING)
+                            add(KEY_STREAM, TileIcon.STREAM, action.label ?: Texts.get("obs_models.stream"), Texts.get("obs_models.reconnecting"), TileTone.WARNING)
                         studio.streaming ->
-                            add(KEY_STREAM, TileIcon.STREAM, action.label ?: "Stream", "LIVE ${duration(studio.streamDurationMs)}", TileTone.LIVE)
-                        else -> add(KEY_STREAM, TileIcon.STREAM, action.label ?: "Stream", "Off", TileTone.NORMAL)
+                            add(KEY_STREAM, TileIcon.STREAM, action.label ?: Texts.get("obs_models.stream"), Texts.get("obs_models.live", duration(studio.streamDurationMs)), TileTone.LIVE)
+                        else -> add(KEY_STREAM, TileIcon.STREAM, action.label ?: Texts.get("obs_models.stream"), Texts.get("obs_models.off"), TileTone.NORMAL)
                     }
                 }
                 KEY_RECORD -> {
                     when {
                         studio.recordPaused ->
-                            add(KEY_RECORD, TileIcon.RECORD, action.label ?: "Record", "Paused ${duration(studio.recordDurationMs)}", TileTone.WARNING)
+                            add(KEY_RECORD, TileIcon.RECORD, action.label ?: Texts.get("obs_models.record"), Texts.get("obs_models.paused", duration(studio.recordDurationMs)), TileTone.WARNING)
                         studio.recording ->
-                            add(KEY_RECORD, TileIcon.RECORD, action.label ?: "Record", "REC ${duration(studio.recordDurationMs)}", TileTone.LIVE)
-                        else -> add(KEY_RECORD, TileIcon.RECORD, action.label ?: "Record", "Off", TileTone.NORMAL)
+                            add(KEY_RECORD, TileIcon.RECORD, action.label ?: Texts.get("obs_models.record"), Texts.get("obs_models.rec", duration(studio.recordDurationMs)), TileTone.LIVE)
+                        else -> add(KEY_RECORD, TileIcon.RECORD, action.label ?: Texts.get("obs_models.record"), Texts.get("obs_models.off"), TileTone.NORMAL)
                     }
                 }
                 KEY_PAUSE -> {
                     if (studio.recordPaused) {
-                        add(KEY_PAUSE, TileIcon.RESUME, action.label ?: "Resume", "Recording paused", TileTone.WARNING)
+                        add(KEY_PAUSE, TileIcon.RESUME, action.label ?: Texts.get("obs_models.resume"), Texts.get("obs_models.recording_paused"), TileTone.WARNING)
                     } else {
-                        val status = if (studio.recording) "Recording" else "Not recording"
-                        val title = action.label ?: "Pause"
+                        val status = if (studio.recording) Texts.get("obs_models.recording") else Texts.get("obs_models.not_recording")
+                        val title = action.label ?: Texts.get("obs_models.pause")
                         add(KEY_PAUSE, TileIcon.PAUSE, title, status, TileTone.NORMAL, enabled = studio.recording)
                     }
                 }
@@ -223,10 +223,10 @@ object DeckTiles {
                     if (streamMode.configured) {
                         when {
                             streamMode.running ->
-                                add(KEY_STREAM_MODE, TileIcon.STREAM_MODE, action.label ?: "Stream mode", "Preparing…", TileTone.ACTIVE, enabled = false)
+                                add(KEY_STREAM_MODE, TileIcon.STREAM_MODE, action.label ?: Texts.get("obs_models.stream_mode"), Texts.get("obs_models.preparing"), TileTone.ACTIVE, enabled = false)
                             studio.onAir ->
-                                add(KEY_STREAM_MODE, TileIcon.STREAM_MODE, action.label ?: "Stream mode", "OBS is busy", TileTone.NORMAL, enabled = false)
-                            else -> add(KEY_STREAM_MODE, TileIcon.STREAM_MODE, action.label ?: "Stream mode", "Prepare the PC", TileTone.NORMAL)
+                                add(KEY_STREAM_MODE, TileIcon.STREAM_MODE, action.label ?: Texts.get("obs_models.stream_mode"), Texts.get("obs_models.obs_is_busy"), TileTone.NORMAL, enabled = false)
+                            else -> add(KEY_STREAM_MODE, TileIcon.STREAM_MODE, action.label ?: Texts.get("obs_models.stream_mode"), Texts.get("obs_models.prepare_the_pc"), TileTone.NORMAL)
                         }
                     }
                 }
@@ -235,12 +235,12 @@ object DeckTiles {
         for (input in studio.inputs) {
             val icon = if (input.muted) TileIcon.MICROPHONE_OFF else TileIcon.MICROPHONE
             val tone = if (input.muted) TileTone.WARNING else TileTone.NORMAL
-            add(INPUT_PREFIX + input.id, icon, input.name, if (input.muted) "Muted" else "On", tone)
+            add(INPUT_PREFIX + input.id, icon, input.name, if (input.muted) Texts.get("obs_models.muted") else Texts.get("obs_models.on"), tone)
         }
         for (scene in studio.scenes) {
             val current = scene.id == studio.currentSceneId
             val tone = if (current) TileTone.ACTIVE else TileTone.NORMAL
-            add(SCENE_PREFIX + scene.id, TileIcon.SCENE, scene.name, if (current) "Current scene" else "Scene", tone)
+            add(SCENE_PREFIX + scene.id, TileIcon.SCENE, scene.name, if (current) Texts.get("obs_models.current_scene") else Texts.get("obs_models.scene"), tone)
         }
         return tiles
     }
@@ -260,9 +260,9 @@ object DeckTiles {
                 key,
                 "/api/apps/obs/close",
                 Confirmation(
-                    "Close OBS?",
-                    "The PC refuses if OBS is recording or streaming, or if its state cannot be checked.",
-                    "Close OBS",
+                    Texts.get("obs_models.close_obs"),
+                    Texts.get("obs_models.the_pc_refuses_if_obs_is"),
+                    Texts.get("obs_models.close_obs_2"),
                 ),
             )
         }
@@ -273,21 +273,21 @@ object DeckTiles {
         key == KEY_STREAM && (studio.streaming || studio.reconnecting) -> DeckCommand(
             key,
             "/api/obs/stream/stop",
-            Confirmation("Stop streaming?", "The live stream ends for everyone watching.", "Stop stream"),
+            Confirmation(Texts.get("obs_models.stop_streaming"), Texts.get("obs_models.the_live_stream_ends_for_everyone"), Texts.get("obs_models.stop_stream")),
         )
         key == KEY_STREAM -> DeckCommand(
             key,
             "/api/obs/stream/start",
             Confirmation(
-                "Go live?",
-                "OBS starts streaming right away with ${sceneText(studio)}.",
-                "Start stream",
+                Texts.get("obs_models.go_live"),
+                Texts.get("obs_models.obs_starts_streaming_right_away_with", sceneText(studio)),
+                Texts.get("obs_models.start_stream"),
             ),
         )
         key == KEY_RECORD && studio.recording -> DeckCommand(
             key,
             "/api/obs/record/stop",
-            Confirmation("Stop recording?", "The recording is finished and saved on the PC.", "Stop recording"),
+            Confirmation(Texts.get("obs_models.stop_recording"), Texts.get("obs_models.the_recording_is_finished_and_saved"), Texts.get("obs_models.stop_recording_2")),
         )
         key == KEY_RECORD -> DeckCommand(key, "/api/obs/record/start", null)
         key == KEY_PAUSE && studio.recordPaused -> DeckCommand(key, "/api/obs/record/resume", null)
@@ -304,17 +304,17 @@ object DeckTiles {
 
     /** Outputs that Deckhand cannot control but that keep OBS from being closed. */
     fun notice(studio: ObsStudio): String? = when {
-        studio.replayBufferActive && studio.virtualCameraActive -> "Replay buffer and virtual camera are active in OBS."
-        studio.replayBufferActive -> "Replay buffer is active in OBS."
-        studio.virtualCameraActive -> "Virtual camera is active in OBS."
+        studio.replayBufferActive && studio.virtualCameraActive -> Texts.get("obs_models.replay_buffer_and_virtual_camera_are")
+        studio.replayBufferActive -> Texts.get("obs_models.replay_buffer_is_active_in_obs")
+        studio.virtualCameraActive -> Texts.get("obs_models.virtual_camera_is_active_in_obs")
         else -> null
     }
 
     /** Progress of stream mode, or what went wrong in a run that just ended. */
     fun streamModeNotice(streamMode: StreamMode): String? {
         if (streamMode.running) {
-            val step = streamMode.steps.firstOrNull { it.status == StepStatus.RUNNING } ?: return "Preparing the PC…"
-            return "Preparing the PC: ${step.name}…"
+            val step = streamMode.steps.firstOrNull { it.status == StepStatus.RUNNING } ?: return Texts.get("obs_models.preparing_the_pc")
+            return Texts.get("obs_models.preparing_the_pc_2", step.name)
         }
         val failures = streamMode.steps.filter { it.status == StepStatus.FAILED }
         if (failures.isEmpty()) return null
@@ -322,14 +322,14 @@ object DeckTiles {
     }
 
     fun connectionMessage(connection: ObsConnection): String = when (connection) {
-        ObsConnection.CONNECTED -> "Connected to OBS."
-        ObsConnection.NOT_RUNNING -> "OBS is not running on the PC."
+        ObsConnection.CONNECTED -> Texts.get("obs_models.connected_to_obs")
+        ObsConnection.NOT_RUNNING -> Texts.get("obs_models.obs_is_not_running_on_the")
         ObsConnection.PASSWORD_REQUIRED ->
-            "OBS needs its WebSocket password. On the PC, open Deckhand and go to Settings."
+            Texts.get("obs_models.obs_needs_its_websocket_password_on")
         ObsConnection.AUTHENTICATION_FAILED ->
-            "OBS rejected the saved password. On the PC, open Deckhand and go to Settings."
+            Texts.get("obs_models.obs_rejected_the_saved_password_on")
         ObsConnection.UNAVAILABLE ->
-            "OBS is running but did not answer. In OBS, open Tools > WebSocket Server Settings and enable the server on port 4455."
+            Texts.get("obs_models.obs_is_running_but_did_not")
     }
 
     fun duration(milliseconds: Long): String {
@@ -341,7 +341,7 @@ object DeckTiles {
 
     private fun sceneText(studio: ObsStudio): String {
         val scene = studio.scenes.firstOrNull { it.id == studio.currentSceneId }
-        return if (scene == null) "the current scene" else "the scene \"${scene.name}\""
+        return if (scene == null) Texts.get("obs_models.the_current_scene") else Texts.get("obs_models.the_scene", scene.name)
     }
 
     private fun two(value: Long): String = value.toString().padStart(2, '0')
