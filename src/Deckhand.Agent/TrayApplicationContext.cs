@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography.X509Certificates;
 using System.Windows.Forms;
 using Deckhand.Core.Devices;
+using Deckhand.Core.Obs;
 using Deckhand.Core.Pairing;
 
 namespace Deckhand.Agent;
@@ -15,17 +16,23 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly X509Certificate2 _certificate;
     private readonly DeviceStore _devices;
     private readonly PairingService _pairing;
+    private readonly ObsSettingsStore _obsSettings;
+    private readonly ObsService _obs;
 
     public TrayApplicationContext(
         int port,
         X509Certificate2 certificate,
         DeviceStore devices,
-        PairingService pairing)
+        PairingService pairing,
+        ObsSettingsStore obsSettings,
+        ObsService obs)
     {
         _port = port;
         _certificate = certificate;
         _devices = devices;
         _pairing = pairing;
+        _obsSettings = obsSettings;
+        _obs = obs;
 
         _menu = new ContextMenuStrip();
         var header = new ToolStripMenuItem($"Deckhand - listening on port {port}")
@@ -36,6 +43,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _menu.Items.Add(new ToolStripSeparator());
         _menu.Items.Add(new ToolStripMenuItem("Pair a device...", null, (_, _) => ShowPairingDialog()));
         _menu.Items.Add(new ToolStripMenuItem("Devices...", null, (_, _) => ShowDevicesDialog()));
+        _menu.Items.Add(new ToolStripMenuItem("OBS connection...", null, (_, _) => ShowObsDialog()));
         _menu.Items.Add(new ToolStripSeparator());
         _menu.Items.Add(new ToolStripMenuItem("Exit", null, (_, _) => ExitApplication()));
 
@@ -59,6 +67,12 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private void ShowDevicesDialog()
     {
         using var dialog = new DevicesDialog(_devices);
+        dialog.ShowDialog();
+    }
+
+    private void ShowObsDialog()
+    {
+        using var dialog = new ObsDialog(_obsSettings, _obs);
         dialog.ShowDialog();
     }
 

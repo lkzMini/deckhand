@@ -1,3 +1,5 @@
+using Deckhand.Core.Obs;
+
 namespace Deckhand.Core.Apps;
 
 /// <summary>
@@ -17,15 +19,18 @@ public sealed class AppManager
     private readonly Dictionary<string, AppDefinition> _byId;
     private readonly Dictionary<string, SemaphoreSlim> _gates;
     private readonly IAppRuntime _runtime;
+    private readonly Func<CancellationToken, Task<ObsActivity>> _getObsActivity;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
 
     public AppManager(
         IReadOnlyList<AppDefinition> apps,
         IAppRuntime runtime,
+        Func<CancellationToken, Task<ObsActivity>> getObsActivity,
         Func<TimeSpan, CancellationToken, Task>? delay = null)
     {
         ArgumentNullException.ThrowIfNull(apps);
         ArgumentNullException.ThrowIfNull(runtime);
+        ArgumentNullException.ThrowIfNull(getObsActivity);
 
         _apps = apps.ToList();
         _byId = new Dictionary<string, AppDefinition>(StringComparer.Ordinal);
@@ -41,6 +46,7 @@ public sealed class AppManager
         }
 
         _runtime = runtime;
+        _getObsActivity = getObsActivity;
         _delay = delay ?? ((duration, cancellationToken) => Task.Delay(duration, cancellationToken));
     }
 
@@ -177,6 +183,16 @@ public sealed class AppManager
         if (!_runtime.IsRunning(app))
         {
             return new AppCloseResult(app.Id, Running: false, AppCloseOutcome.AlreadyStopped);
+        }
+
+        // Checked immediately before the close message; OBS is left alone unless it is verifiably idle.
+        if (app.IsObs)
+        {
+            var activity = await _getObsActivity(cancellationToken).ConfigureAwait(false);
+            if (!activity.IsSafeToInterrupt())
+            {
+                throw new ObsBusyException(activity);
+            }
         }
 
         // A tray-hidden app has no visible window to close; it is already in its tray state.

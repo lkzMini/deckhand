@@ -1,4 +1,5 @@
 using Deckhand.Core.Apps;
+using Deckhand.Core.Obs;
 
 namespace Deckhand.Tests;
 
@@ -327,8 +328,73 @@ public sealed class AppManagerTests
         await Assert.ThrowsAsync<AppNotFoundException>(() => manager.ForceCloseAsync("unknown"));
     }
 
+    [Theory]
+    [InlineData(ObsActivity.Streaming)]
+    [InlineData(ObsActivity.Recording)]
+    [InlineData(ObsActivity.ReplayBufferActive)]
+    [InlineData(ObsActivity.VirtualCameraActive)]
+    [InlineData(ObsActivity.Unverified)]
+    public async Task Close_Obs_RefusedUnlessVerifiedIdle(ObsActivity activity)
+    {
+        var runtime = new FakeAppRuntime();
+        runtime.SetRunning("obs", true);
+        var manager = CreateManager(runtime, activity: activity);
+
+        var error = await Assert.ThrowsAsync<ObsBusyException>(() => manager.CloseAsync("obs"));
+
+        Assert.Equal(activity, error.Activity);
+        Assert.Equal(0, runtime.GracefulCloseCount);
+        Assert.Equal(0, runtime.ForceTerminateCount);
+    }
+
+    [Fact]
+    public async Task Close_OtherApps_DoNotDependOnObs()
+    {
+        var runtime = new FakeAppRuntime();
+        runtime.SetRunning("discord", true);
+        var manager = CreateManager(runtime, activity: ObsActivity.Streaming);
+
+        Assert.Equal(AppCloseOutcome.Closed, (await manager.CloseAsync("discord")).Outcome);
+    }
+
+    [Fact]
+    public async Task RenamedObsEntry_KeepsObsProtections()
+    {
+        var renamed = TestApps.Create().Apps.Single(app => app.Id == "obs") with
+        {
+            Id = "studio",
+            CloseBehavior = AppCloseBehavior.GracefulExit,
+            AllowForceClose = true,
+        };
+        var runtime = new FakeAppRuntime();
+        runtime.SetRunning("studio", true);
+        var manager = CreateManager(runtime, [renamed], ObsActivity.Recording);
+
+        await Assert.ThrowsAsync<ForceCloseNotAllowedException>(() => manager.ForceCloseAsync("studio"));
+        await Assert.ThrowsAsync<ObsBusyException>(() => manager.CloseAsync("studio"));
+    }
+
+    [Theory]
+    [InlineData(@"C:\Test\Discord\app-1.0.9275\Discord.exe", true)]
+    [InlineData(@"C:\Test\Discord\phoenix-2.0.101989\discord.exe", true)]
+    [InlineData(@"C:\Test\Discord\Discord.exe", false)]
+    [InlineData(@"C:\Test\Discord\app-1.0.9275\modules\Discord.exe", false)]
+    [InlineData(@"C:\Test\Discord\app-1.0.9275\Update.exe", false)]
+    [InlineData(@"C:\Test\DiscordOther\app-1.0.0\Discord.exe", false)]
+    public void SquirrelMatcher_AcceptsOnlyTheAppInAVersionFolder(string path, bool expected)
+    {
+        var discord = TestApps.Create().Apps.Single(app => app.Id == "discord");
+
+        Assert.Equal(expected, SquirrelProcessMatcher.Matches(discord.Launch, path));
+    }
+
     private static AppManager CreateManager(
         FakeAppRuntime runtime,
-        IReadOnlyList<AppDefinition>? apps = null) =>
-        new(apps ?? TestApps.Create().Apps, runtime, static (_, _) => Task.CompletedTask);
+        IReadOnlyList<AppDefinition>? apps = null,
+        ObsActivity activity = ObsActivity.Idle) =>
+        new(
+            apps ?? TestApps.Create().Apps,
+            runtime,
+            _ => Task.FromResult(activity),
+            static (_, _) => Task.CompletedTask);
 }

@@ -4,6 +4,8 @@ import android.os.Handler
 import android.os.Looper
 import com.deckhand.app.core.ActionGate
 import com.deckhand.app.core.ApiCodec
+import com.deckhand.app.core.ApiFailure
+import com.deckhand.app.core.ApiResult
 import com.deckhand.app.core.AppAction
 import com.deckhand.app.core.AppActionPolicy
 import com.deckhand.app.core.AppItem
@@ -51,18 +53,26 @@ data class PairingSnapshot(
     val error: String?,
 )
 
+/** Each lane has its own thread and connection, so a slow command does not hold up live state. */
+enum class RequestLane(val threadName: String) {
+    ACTION("deckhand-io"),
+    POLL("deckhand-poll"),
+}
+
 /**
  * Application-scoped controller. It survives Activity recreation, keeps pairing and app actions
- * single-flight, and posts every state change back to the main thread. There is no polling.
+ * single-flight, and posts every state change back to the main thread. It never polls by itself;
+ * [LiveFeature] does so while its screen is visible.
  */
 class DeckhandController(
     private val sessionStore: SessionStore,
     private val transport: DeckhandTransport,
+    private val pollTransport: DeckhandTransport,
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val executor: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "deckhand-io").apply { isDaemon = true }
-    }
+    private val executor = createExecutor(RequestLane.ACTION)
+    private val pollExecutor = createExecutor(RequestLane.POLL)
+    private val sessionListeners = ArrayList<() -> Unit>()
     private val listeners = CopyOnWriteArraySet<ControllerListener>()
     private val pairCoordinator = PairingCoordinator(sessionStore)
     private val actionGate = ActionGate()
@@ -87,6 +97,69 @@ class DeckhandController(
     }
 
     fun currentSession(): StoredSession? = session
+
+    /** For application-scoped observers; they are never removed. */
+    fun onSessionChanged(listener: () -> Unit) {
+        sessionListeners.add(listener)
+    }
+
+    /**
+     * Sends one authenticated request and reports on the main thread. If the session or address
+     * changed meanwhile, the result is replaced with [ApiResult.Stale].
+     */
+    fun call(
+        method: String,
+        path: String,
+        body: String?,
+        lane: RequestLane,
+        callback: (ApiResult) -> Unit,
+    ) {
+        val current = session ?: return callback(ApiResult.Stale)
+        val epoch = sessionEpoch
+        val onAction = lane == RequestLane.ACTION
+        (if (onAction) executor else pollExecutor).execute {
+            val request = TransportRequest(method, path, body, current.token)
+            val result = executeRequest(
+                current.address,
+                current.pinFingerprint,
+                request,
+                if (onAction) transport else pollTransport,
+                if (onAction) ACTION_TIMEOUT_MS else TIMEOUT_MS,
+            )
+            mainHandler.post {
+                callback(if (epoch == sessionEpoch) toApiResult(result, current.address) else ApiResult.Stale)
+            }
+        }
+    }
+
+    /** Called when no screen shows live state, so no idle connection is left open. */
+    fun releasePollConnection() {
+        pollExecutor.execute { pollTransport.disconnect() }
+    }
+
+    private fun toApiResult(result: TransportResult, address: ServerAddress): ApiResult = when (result) {
+        is TransportResult.Failure -> ApiResult.Failure(
+            ApiFailure(
+                ErrorMapper.networkMessage(result.kind, address),
+                stopsPolling = result.kind == NetworkFailureKind.PIN_MISMATCH,
+            ),
+        )
+        is TransportResult.HttpResponse -> if (result.statusCode == 200) {
+            ApiResult.Success(result.body)
+        } else {
+            ApiResult.Failure(
+                ApiFailure(
+                    ErrorMapper.httpMessage(
+                        result.statusCode,
+                        result.body,
+                        ErrorContext.ACTION,
+                        result.retryAfterHeaderSeconds,
+                    ),
+                    stopsPolling = result.statusCode == 401 || result.statusCode == 404,
+                ),
+            )
+        }
+    }
 
     fun mainSnapshot(): MainSnapshot = MainSnapshot(
         session = session,
@@ -173,8 +246,7 @@ class DeckhandController(
                 when (val outcome = pairCoordinator.completePairing(result)) {
                     is PairOutcome.Success -> {
                         session = outcome.session
-                        sessionEpoch++
-                        resetMainState()
+                        changeSession()
                         pairingError = null
                     }
                     is PairOutcome.Failure -> {
@@ -275,8 +347,7 @@ class DeckhandController(
             return "Could not save the new address. Check device storage and try again."
         }
         session = current.copy(address = address)
-        sessionEpoch++
-        resetMainState()
+        changeSession()
         notifyMain()
         return null
     }
@@ -339,6 +410,12 @@ class DeckhandController(
         }
     }
 
+    private fun changeSession() {
+        sessionEpoch++
+        resetMainState()
+        for (listener in sessionListeners) listener()
+    }
+
     private fun resetMainState() {
         loadOperationId++
         apps = emptyList()
@@ -352,9 +429,11 @@ class DeckhandController(
         address: ServerAddress,
         pinnedFingerprint: String,
         request: TransportRequest,
+        via: DeckhandTransport = transport,
+        timeoutMs: Int = ACTION_TIMEOUT_MS,
     ): TransportResult {
         return try {
-            transport.request(address, pinnedFingerprint, request, TIMEOUT_MS)
+            via.request(address, pinnedFingerprint, request, timeoutMs)
         } catch (_: Exception) {
             TransportResult.Failure(NetworkFailureKind.NETWORK_ERROR)
         }
@@ -374,5 +453,13 @@ class DeckhandController(
 
     companion object {
         private const val TIMEOUT_MS = 6000
+
+        /** Closing an app takes the PC up to four seconds plus the OBS check before it. */
+        private const val ACTION_TIMEOUT_MS = 12_000
+
+        private fun createExecutor(lane: RequestLane): ExecutorService =
+            Executors.newSingleThreadExecutor { runnable ->
+                Thread(runnable, lane.threadName).apply { isDaemon = true }
+            }
     }
 }

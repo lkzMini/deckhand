@@ -3,6 +3,7 @@ using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Deckhand.Core.Apps;
+using Deckhand.Core.Obs;
 using Deckhand.Core.Pairing;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
@@ -35,6 +36,7 @@ public sealed class DeckhandServer : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(options.Pairing);
         ArgumentNullException.ThrowIfNull(options.RateLimiter);
         ArgumentNullException.ThrowIfNull(options.Apps);
+        ArgumentNullException.ThrowIfNull(options.Obs);
 
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
         {
@@ -82,6 +84,8 @@ public sealed class DeckhandServer : IAsyncDisposable
         app.MapPost("/api/apps/{id}/launch", HandleLaunchApp).RequireAuthorization();
         app.MapPost("/api/apps/{id}/close", HandleCloseApp).RequireAuthorization();
         app.MapPost("/api/apps/{id}/force-close", HandleForceCloseApp).RequireAuthorization();
+
+        ObsEndpoints.Map(app.MapGroup("/api/obs").RequireAuthorization());
 
         return new DeckhandServer(app);
     }
@@ -218,6 +222,10 @@ public sealed class DeckhandServer : IAsyncDisposable
                 new AppCloseResponse(result.Id, result.Running, outcome),
                 statusCode: StatusCodes.Status200OK);
         }
+        catch (ObsBusyException ex)
+        {
+            return ObsBusy(ex);
+        }
         catch (AppNotFoundException)
         {
             return AppNotFound();
@@ -262,6 +270,22 @@ public sealed class DeckhandServer : IAsyncDisposable
             return AppOperationFailed(ex);
         }
     }
+
+    internal static IResult ObsBusy(ObsBusyException exception) =>
+        Error(StatusCodes.Status409Conflict, exception.Activity.ErrorCode(), exception.Message);
+
+    internal static IResult Error(int statusCode, string code, string message) =>
+        Results.Json(new ErrorResponse(code, message), statusCode: statusCode);
+
+    /// <summary>
+    /// Disruptive actions need an explicit confirmation flag, so that a client which forgot to ask the
+    /// user fails instead of acting.
+    /// </summary>
+    internal static IResult ConfirmationRequired() =>
+        Error(
+            StatusCodes.Status400BadRequest,
+            "confirmation_required",
+            "This action must be confirmed by the user.");
 
     private static IResult AppNotFound() =>
         Results.Json(

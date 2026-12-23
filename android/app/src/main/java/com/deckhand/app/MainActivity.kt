@@ -1,252 +1,120 @@
 package com.deckhand.app
 
-import android.app.Activity
-import android.app.AlertDialog
-import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
 import android.widget.GridView
-import android.widget.ListView
-import android.widget.ProgressBar
 import android.widget.TextView
-import com.deckhand.app.core.AppAction
-import com.deckhand.app.core.AppActionPolicy
-import com.deckhand.app.core.AppItem
-import com.deckhand.app.platform.AppListLoadState
-import com.deckhand.app.platform.ControllerListener
-import com.deckhand.app.platform.DeckhandController
-import com.deckhand.app.platform.MainSnapshot
+import com.deckhand.app.core.ApiCodec
+import com.deckhand.app.core.Confirmation
+import com.deckhand.app.core.DeckCommand
+import com.deckhand.app.core.DeckTiles
+import com.deckhand.app.core.ObsConnection
 
-class MainActivity : Activity(), ControllerListener {
-    private data class PendingConfirmation(val appId: String, val action: AppAction)
-
-    private lateinit var controller: DeckhandController
-    private lateinit var adapter: AppsAdapter
-    private lateinit var addressText: TextView
-    private lateinit var statusText: TextView
+/** The OBS deck: a grid of live tiles. */
+class MainActivity : ScreenActivity(R.layout.activity_deck, NavTab.DECK) {
+    private lateinit var adapter: TileAdapter
+    private lateinit var grid: GridView
+    private lateinit var emptyPanel: View
     private lateinit var emptyText: TextView
-    private lateinit var loadingIndicator: ProgressBar
-    private lateinit var refreshButton: Button
-    private lateinit var editAddressButton: Button
-    private lateinit var repairButton: Button
-    private lateinit var appsList: View
+    private lateinit var emptyButton: Button
 
-    private var pendingConfirmation: PendingConfirmation? = null
-    private var confirmationDialog: AlertDialog? = null
-    private var routedToPairing = false
+    private val obs get() = deckhand.obs
+    private val onChanged: () -> Unit = { render() }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        controller = (application as DeckhandApplication).controller
-        if (controller.currentSession() == null) {
-            routeToPairing()
-            return
-        }
-
-        if (savedInstanceState != null) {
-            val pendingId = savedInstanceState.getString(KEY_PENDING_APP_ID)
-            val pendingAction = savedInstanceState.getString(KEY_PENDING_ACTION)
-            if (pendingId != null && pendingAction != null) {
-                val action = enumValues<AppAction>().firstOrNull { it.name == pendingAction }
-                if (action != null) pendingConfirmation = PendingConfirmation(pendingId, action)
-            }
-        }
-
-        setContentView(R.layout.activity_main)
-        UiUtils.applyEdgeToEdge(this, findViewById(R.id.root))
-
-        addressText = findViewById(R.id.address_text)
-        statusText = findViewById(R.id.status_text)
+    override fun onScreenCreated(savedInstanceState: Bundle?) {
+        grid = findViewById(R.id.tile_grid)
+        emptyPanel = findViewById(R.id.empty_panel)
         emptyText = findViewById(R.id.empty_text)
-        loadingIndicator = findViewById(R.id.loading_indicator)
-        refreshButton = findViewById(R.id.refresh_button)
-        editAddressButton = findViewById(R.id.edit_address_button)
-        repairButton = findViewById(R.id.repair_button)
-        appsList = findViewById(R.id.apps_list)
-
-        adapter = AppsAdapter(this, object : AppsAdapter.Listener {
-            override fun onActionRequested(app: AppItem, action: AppAction) {
-                requestAction(app, action)
-            }
-        })
-        when (val list = appsList) {
-            is ListView -> list.adapter = adapter
-            is GridView -> list.adapter = adapter
-        }
-
-        refreshButton.setOnClickListener { controller.refreshApps() }
-        editAddressButton.setOnClickListener {
-            startActivity(Intent(this, AddressActivity::class.java))
-        }
-        repairButton.setOnClickListener {
-            controller.prepareFreshPairing()
-            startActivity(Intent(this, PairingActivity::class.java))
-        }
+        emptyButton = findViewById(R.id.empty_button)
+        adapter = TileAdapter(this)
+        grid.adapter = adapter
+        grid.setOnItemClickListener { _, _, position, _ -> onTileTapped(adapter.getItem(position).key) }
     }
 
-    override fun onStart() {
-        super.onStart()
-        if (controller.currentSession() == null) {
-            routeToPairing()
-            return
-        }
-        controller.addListener(this)
-        render()
-        controller.ensureAppsLoaded()
-    }
+    override fun onScreenStarted() = obs.attach(onChanged)
 
-    override fun onStop() {
-        controller.removeListener(this)
-        dismissConfirmationDialog()
-        super.onStop()
-    }
-
-    override fun onDestroy() {
-        dismissConfirmationDialog()
-        super.onDestroy()
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        val pending = pendingConfirmation
-        if (pending != null) {
-            outState.putString(KEY_PENDING_APP_ID, pending.appId)
-            outState.putString(KEY_PENDING_ACTION, pending.action.name)
-        }
-    }
-
-    override fun onMainChanged() {
-        render()
-    }
-
-    private fun routeToPairing() {
-        if (routedToPairing) return
-        routedToPairing = true
-        startActivity(Intent(this, PairingActivity::class.java))
-        finish()
-    }
+    override fun onScreenStopped() = obs.detach(onChanged)
 
     private fun render() {
-        val snapshot = controller.mainSnapshot()
-        val session = snapshot.session
-        if (session == null) {
-            if (!isFinishing) routeToPairing()
-            return
-        }
+        val deck = obs.value
+        val studio = deck?.studio
+        val failure = obs.failure
 
-        addressText.text = session.address.baseUrl
-        adapter.submit(snapshot.apps, snapshot.busyAppIds)
-
-        val loading = snapshot.loadState == AppListLoadState.LOADING
-        val anyBusy = snapshot.busyAppIds.isNotEmpty()
-        loadingIndicator.visibility = if (loading) View.VISIBLE else View.GONE
-        refreshButton.isEnabled = !loading
-        editAddressButton.isEnabled = !loading && !anyBusy
-        repairButton.isEnabled = !loading && !anyBusy
-
-        val message = snapshot.statusMessage
-        if (message != null) {
-            statusText.visibility = View.VISIBLE
-            statusText.text = message
-            if (snapshot.statusIsError) {
-                statusText.setBackgroundResource(R.drawable.bg_banner_error)
-                statusText.setTextColor(getColor(R.color.error))
-            } else {
-                statusText.setBackgroundResource(R.drawable.bg_banner_info)
-                statusText.setTextColor(getColor(R.color.text_primary))
-            }
+        if (studio != null) {
+            adapter.submit(DeckTiles.build(studio, obs.busyKeys, live = !obs.stale))
+            grid.visibility = View.VISIBLE
+            emptyPanel.visibility = View.GONE
         } else {
-            statusText.visibility = View.GONE
-        }
-
-        if (snapshot.apps.isEmpty()) {
-            appsList.visibility = View.GONE
-            emptyText.visibility = View.VISIBLE
-            val emptyResource = when (snapshot.loadState) {
-                AppListLoadState.NOT_LOADED -> R.string.main_empty_not_loaded
-                AppListLoadState.LOADING -> R.string.main_loading
-                AppListLoadState.LOADED -> R.string.main_empty_loaded
-                AppListLoadState.FAILED -> R.string.main_empty_failed
+            grid.visibility = View.GONE
+            emptyPanel.visibility = View.VISIBLE
+            when {
+                failure != null -> showEmpty(failure.message, R.string.action_retry) { obs.refresh() }
+                deck == null -> showEmpty(getString(R.string.deck_loading), null) {}
+                deck.connection == ObsConnection.NOT_RUNNING ->
+                    showEmpty(DeckTiles.connectionMessage(deck.connection), R.string.action_launch_obs) { launchObs() }
+                else -> showEmpty(DeckTiles.connectionMessage(deck.connection), R.string.action_retry) { obs.refresh() }
             }
-            emptyText.setText(emptyResource)
-        } else {
-            appsList.visibility = View.VISIBLE
-            emptyText.visibility = View.GONE
         }
 
-        ensureConfirmationDialog(snapshot)
+        when {
+            obs.message != null -> showBanner(obs.message, obs.messageIsError)
+            studio != null && failure != null -> showBanner(failure.message, isError = true)
+            studio != null -> showBanner(DeckTiles.notice(studio), isError = false)
+            else -> showBanner(null, isError = false)
+        }
+        syncConfirmation()
     }
 
-    private fun requestAction(app: AppItem, action: AppAction) {
-        if (action == AppAction.FORCE_CLOSE && !AppActionPolicy.canOfferForceClose(app)) return
-        if (!AppActionPolicy.canInvoke(app, action)) return
-        if (AppActionPolicy.requiresConfirmation(app, action)) {
-            val message = AppActionPolicy.confirmationMessage(app, action)
-            if (message != null) {
-                pendingConfirmation = PendingConfirmation(app.id, action)
-                ensureConfirmationDialog(controller.mainSnapshot())
-                return
-            }
-        }
-        controller.performAction(app.id, action)
+    private fun showEmpty(message: String, buttonResource: Int?, onClick: () -> Unit) {
+        emptyText.text = message
+        emptyButton.visibility = if (buttonResource == null) View.GONE else View.VISIBLE
+        if (buttonResource != null) emptyButton.setText(buttonResource)
+        emptyButton.isEnabled = KEY_LAUNCH !in obs.busyKeys
+        emptyButton.setOnClickListener { onClick() }
     }
 
-    private fun ensureConfirmationDialog(snapshot: MainSnapshot) {
-        val pending = pendingConfirmation ?: return
-        val app = snapshot.apps.firstOrNull { it.id == pending.appId }
-        val stillAllowed = app != null &&
-            pending.appId !in snapshot.busyAppIds &&
-            AppActionPolicy.canInvoke(app, pending.action) &&
-            (pending.action != AppAction.FORCE_CLOSE || AppActionPolicy.canOfferForceClose(app))
-        if (!stillAllowed) {
-            pendingConfirmation = null
-            dismissConfirmationDialog()
-            return
-        }
-        if (confirmationDialog?.isShowing == true) return
+    private fun launchObs() = obs.command(
+        KEY_LAUNCH,
+        "/api/apps/obs/launch",
+        successMessage = getString(R.string.deck_obs_starting),
+        parsesState = false,
+    )
 
-        val message = AppActionPolicy.confirmationMessage(app, pending.action)
-        if (message == null) {
-            pendingConfirmation = null
-            controller.performAction(app.id, pending.action)
-            return
-        }
-
-        val dialog = AlertDialog.Builder(this, R.style.Theme_Deckhand_Dialog)
-            .setTitle(AppActionPolicy.confirmationTitle(pending.action))
-            .setMessage(message)
-            .setNegativeButton(R.string.action_cancel) { _, _ ->
-                pendingConfirmation = null
-                confirmationDialog = null
-            }
-            .setPositiveButton(AppActionPolicy.confirmationPositiveLabel(pending.action)) { _, _ ->
-                val actionToRun = pending.action
-                pendingConfirmation = null
-                confirmationDialog = null
-                controller.performAction(app.id, actionToRun)
-            }
-            .setOnCancelListener {
-                pendingConfirmation = null
-                confirmationDialog = null
-            }
-            .create()
-        dialog.setOnDismissListener {
-            if (confirmationDialog === dialog) confirmationDialog = null
-        }
-        confirmationDialog = dialog
-        dialog.show()
+    private fun onTileTapped(key: String) {
+        val command = currentCommand(key) ?: return
+        if (command.confirmation != null) requestConfirmation(command.identity) else send(command)
     }
 
-    /** Dismisses the window without clearing pendingConfirmation so rotation can restore it. */
-    private fun dismissConfirmationDialog() {
-        val dialog = confirmationDialog
-        confirmationDialog = null
-        dialog?.dismiss()
+    /** Null when the tile no longer applies or the state on screen is not live. */
+    private fun currentCommand(key: String): DeckCommand? {
+        val studio = obs.value?.studio ?: return null
+        if (obs.stale || key in obs.busyKeys) return null
+        return DeckTiles.command(studio, key)
     }
+
+    private fun send(command: DeckCommand) {
+        val body = if (command.confirmation != null) ApiCodec.confirmedBody() else null
+        obs.command(command.key, command.path, body)
+    }
+
+    override fun confirmationFor(key: String): Confirmation? = commandFor(key)?.confirmation
+
+    override fun onConfirmed(key: String) {
+        commandFor(key)?.let { send(it) }
+    }
+
+    /**
+     * Pending confirmations carry the action as well as the tile: "stop stream" must never turn into
+     * "start stream" because the state changed while the dialog was open.
+     */
+    private fun commandFor(identity: String): DeckCommand? =
+        currentCommand(identity.substringBefore('|'))?.takeIf { it.identity == identity }
+
+    private val DeckCommand.identity: String
+        get() = "$key|$path"
 
     companion object {
-        private const val KEY_PENDING_APP_ID = "pending_app_id"
-        private const val KEY_PENDING_ACTION = "pending_action"
+        private const val KEY_LAUNCH = "launch"
     }
 }

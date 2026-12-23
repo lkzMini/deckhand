@@ -1,6 +1,5 @@
 package com.deckhand.app.core
 
-import org.json.JSONArray
 import org.json.JSONObject
 
 enum class AppAction(val pathSegment: String) {
@@ -48,7 +47,7 @@ object ApiCodec {
             .toString()
 
     fun parsePairResponse(body: String): PairResult? {
-        val root = parseObjectOrNull(body) ?: return null
+        val root = Json.parseObjectOrNull(body) ?: return null
         val token = root.requiredNonBlankString("token") ?: return null
         if (!tokenPattern.matches(token)) return null
         val deviceId = root.requiredNonBlankString("deviceId") ?: return null
@@ -57,7 +56,7 @@ object ApiCodec {
     }
 
     fun parseApps(body: String): List<AppItem>? {
-        val root = parseObjectOrNull(body) ?: return null
+        val root = Json.parseObjectOrNull(body) ?: return null
         val array = root.optJSONArray("apps") ?: return null
         val seen = HashSet<String>()
         val result = ArrayList<AppItem>(array.length())
@@ -75,7 +74,7 @@ object ApiCodec {
     }
 
     fun parseActionResult(body: String, expectedId: String, action: AppAction): ActionResult? {
-        val root = parseObjectOrNull(body) ?: return null
+        val root = Json.parseObjectOrNull(body) ?: return null
         val id = root.requiredNonBlankString("id") ?: return null
         if (id != expectedId) return null
         val running = root.requiredBoolean("running") ?: return null
@@ -96,7 +95,7 @@ object ApiCodec {
     }
 
     fun parseError(body: String): ApiErrorBody? {
-        val root = parseObjectOrNull(body) ?: return null
+        val root = Json.parseObjectOrNull(body) ?: return null
         val error = root.optionalString("error")
         val message = root.optionalString("message")
         val retry = when (val value = root.opt("retryAfterSeconds")) {
@@ -108,6 +107,9 @@ object ApiCodec {
 
     fun actionPath(appId: String, action: AppAction): String =
         "/api/apps/${pathSegment(appId)}/${action.pathSegment}"
+
+    /** Body of actions the user has just confirmed in a dialog. */
+    fun confirmedBody(): String = JSONObject().put("confirm", true).toString()
 
     fun pathSegment(value: String): String {
         val bytes = value.toByteArray(Charsets.UTF_8)
@@ -127,29 +129,5 @@ object ApiCodec {
             }
         }
         return result.toString()
-    }
-
-    private fun parseObjectOrNull(body: String): JSONObject? {
-        if (body.isBlank()) return null
-        return try {
-            JSONObject(body)
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    private fun JSONObject.optionalString(name: String): String? {
-        val value = opt(name)
-        return if (value is String) value else null
-    }
-
-    private fun JSONObject.requiredNonBlankString(name: String): String? {
-        val value = optionalString(name) ?: return null
-        return value.takeIf { it.isNotBlank() }
-    }
-
-    private fun JSONObject.requiredBoolean(name: String): Boolean? {
-        val value = opt(name)
-        return if (value is Boolean) value else null
     }
 }

@@ -1,6 +1,7 @@
 package com.deckhand.app
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
@@ -41,6 +42,10 @@ class AddressActivity : Activity() {
 
         saveButton.setOnClickListener { saveAddress() }
         cancelButton.setOnClickListener { finish() }
+        findViewById<Button>(R.id.repair_button).setOnClickListener {
+            controller.prepareFreshPairing()
+            startActivity(Intent(this, PairingActivity::class.java))
+        }
     }
 
     private fun saveAddress() {

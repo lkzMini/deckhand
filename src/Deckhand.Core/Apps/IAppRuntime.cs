@@ -1,3 +1,5 @@
+using Deckhand.Core.Obs;
+
 namespace Deckhand.Core.Apps;
 
 /// <summary>
@@ -88,6 +90,20 @@ public sealed class ForceCloseNotAllowedException : Exception
     }
 
     public string AppId { get; }
+}
+
+/// <summary>
+/// An action was refused because OBS is busy or its state could not be verified.
+/// </summary>
+public sealed class ObsBusyException : Exception
+{
+    public ObsBusyException(ObsActivity activity)
+        : base(activity.Describe())
+    {
+        Activity = activity;
+    }
+
+    public ObsActivity Activity { get; }
 }
 
 /// <summary>

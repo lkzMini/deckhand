@@ -5,6 +5,7 @@ using Deckhand.Core.Certificates;
 using Deckhand.Core.Configuration;
 using Deckhand.Core.Devices;
 using Deckhand.Core.Network;
+using Deckhand.Core.Obs;
 using Deckhand.Core.Pairing;
 
 namespace Deckhand.Agent;
@@ -69,7 +70,9 @@ internal static class Program
 
         var appsStore = new AppsConfigStore(paths.AppsFile);
         var appsLoad = appsStore.LoadOrCreate(() => DefaultAppsConfig.Create(ObsInstallLocator.Locate()));
-        var apps = new AppManager(appsLoad.Config.Apps, new WindowsAppRuntime());
+        var obsSettings = new ObsSettingsStore(paths.ObsFile, new DpapiSecretProtector());
+        var obs = new ObsService(obsSettings, new WindowsObsProcessProbe(), timeProvider);
+        var apps = new AppManager(appsLoad.Config.Apps, new WindowsAppRuntime(), obs.GetActivityAsync);
 
         var server = DeckhandServer.Create(new DeckhandServerOptions
         {
@@ -79,6 +82,7 @@ internal static class Program
             Pairing = pairing,
             RateLimiter = rateLimiter,
             Apps = apps,
+            Obs = obs,
             TimeProvider = timeProvider,
         });
 
@@ -94,13 +98,14 @@ internal static class Program
                     MessageBoxIcon.Information);
             }
 
-            using var tray = new TrayApplicationContext(settings.Port, certificate, devices, pairing);
+            using var tray = new TrayApplicationContext(settings.Port, certificate, devices, pairing, obsSettings, obs);
             Application.Run(tray);
         }
         finally
         {
             server.StopAsync(TimeSpan.FromSeconds(3)).GetAwaiter().GetResult();
             server.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            obs.DisposeAsync().AsTask().GetAwaiter().GetResult();
         }
     }
 }

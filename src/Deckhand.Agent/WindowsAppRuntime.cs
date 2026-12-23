@@ -233,20 +233,7 @@ internal sealed class WindowsAppRuntime : IAppRuntime
                     StringComparison.OrdinalIgnoreCase);
 
             case AppLaunchKind.Squirrel:
-                var installRoot = Path.GetDirectoryName(app.Launch.UpdateExe);
-                if (string.IsNullOrWhiteSpace(installRoot))
-                {
-                    return false;
-                }
-
-                var prefix = Path.TrimEndingDirectorySeparator(installRoot)
-                    + Path.DirectorySeparatorChar
-                    + "app-";
-                return processPath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-                    && string.Equals(
-                        Path.GetFileName(processPath),
-                        app.Launch.ProcessStart,
-                        StringComparison.OrdinalIgnoreCase);
+                return SquirrelProcessMatcher.Matches(app.Launch, processPath);
 
             case AppLaunchKind.Executable:
                 return string.Equals(

@@ -5,7 +5,7 @@ Deckhand is a personal remote control for a Windows 11 PC, used only on a home L
 - **PC agent:** C# on .NET 10 (LTS), a lightweight Windows Forms tray app running as a normal user. No Electron, no web UI, no cloud services, no elevation.
 - **Android client (`android/`):** native Kotlin app with XML views, `minSdk 25`, designed to run well on a 1 GB RAM phone.
 
-**Current status:** milestones 1, 2 and 3 are complete: agent skeleton, HTTPS API and device pairing; launch and close allowlisted apps; native Android app. Later milestones are not implemented yet.
+**Current status:** milestones 1 to 4 are complete: agent skeleton, HTTPS API and device pairing; launch and close allowlisted apps; native Android app; OBS stream deck.
 
 ## Requirements
 
@@ -64,7 +64,7 @@ The primary test device is the 1 GB RAM Moto G (Android 7.1 / API 25). An API 35
 
 | Path | Purpose |
 | --- | --- |
-| `src/Deckhand.Core` | Pairing, device tokens, certificate handling, settings, app allowlist/config and launch/close orchestration. No UI or HTTP dependencies. |
+| `src/Deckhand.Core` | Pairing, device tokens, certificate handling, settings, app allowlist/config, launch/close orchestration and the OBS client. No UI or HTTP dependencies. |
 | `src/Deckhand.Api` | ASP.NET Core Minimal API host: HTTPS, pairing endpoint, app endpoints, bearer authentication, status endpoint. |
 | `src/Deckhand.Agent` | WinForms tray app: composition root, pairing dialog, devices/revocation dialog, Windows app runtime and OBS detection. |
 | `tests/Deckhand.Tests` | xUnit unit tests and Kestrel HTTPS integration tests (apps use a fake runtime; no real apps are touched). |
@@ -87,6 +87,7 @@ Files and state:
 | `%LOCALAPPDATA%\Deckhand\settings.json` | `port` and `certificateThumbprint`. Managed by the agent; `port` is user-editable while the agent is stopped. |
 | `%LOCALAPPDATA%\Deckhand\devices.json` | Paired devices. Contains only SHA-256 hashes of device tokens, never the tokens themselves. |
 | `%LOCALAPPDATA%\Deckhand\apps.json` | Local app allowlist (ids, names, launch definitions, close behavior and force-close permission). Never written by API clients. |
+| `%LOCALAPPDATA%\Deckhand\obs.json` | OBS WebSocket password, encrypted with DPAPI for the current Windows user. Created only when you save a password in the tray. |
 | `Cert:\CurrentUser\My` | The agent certificate and private key (referenced by `certificateThumbprint` in settings). |
 
 ### Changing the port
@@ -103,6 +104,7 @@ Right-click the tray icon:
 
 - **Pair a device...** opens the pairing dialog (double-clicking the icon does the same).
 - **Devices...** lists paired devices with name, pairing time and last API use, and lets you revoke a device. Revocation invalidates its token immediately.
+- **OBS connection...** saves, removes and tests the OBS WebSocket password. A saved password is never shown again.
 - **Exit** stops the API and exits.
 
 The pairing dialog shows:
@@ -199,14 +201,16 @@ Rules:
 - `allowForceClose` can never be enabled for `obs` or for any `gracefulOnly` app; validation rejects it at startup.
 - Process detection is scoped to the app's own install location:
   - MSIX apps match only processes under the installed package directory (so Claude Code CLI processes under `%LOCALAPPDATA%\Claude-Data` are never treated as Claude desktop).
-  - Discord matches `Discord.exe` only under `%LOCALAPPDATA%\Discord\app-*`; it launches via the stable `Update.exe --processStart Discord.exe` path, never a pinned `app-x.y.z` folder.
+  - Discord matches `Discord.exe` only directly inside a version folder of `%LOCALAPPDATA%\Discord` (`app-x.y.z` or `phoenix-x.y.z`), never the launcher stub in the root; it launches via the stable `Update.exe --processStart Discord.exe` path, never a pinned `app-x.y.z` folder.
   - Executable apps match only the configured executable path.
 
 ### Launch and close behavior
 
 - **Launch:** if the app is stopped, it starts once and the response is `started`. If it is already running, the agent tries to restore/foreground the existing window (or surface a tray-hidden app through its normal MSIX/Squirrel single-instance activation). It reports `broughtToFront` **only after verifying a window of the app actually reached the foreground**; otherwise it reports `alreadyRunning`. It never starts a second instance for an already-running app.
 - **Close (ordinary):** if the app is stopped, the response is `alreadyStopped`. For a `minimizeToTray` app that is already hidden in the tray, the response is `runningInTray` without sending a close message. Otherwise the agent posts `WM_CLOSE` to the app's main window and waits up to about 4 seconds. If the process exits, the response is `closed`. If it stays running, the response is `runningInTray` for `minimizeToTray` apps or `stillRunning` for `gracefulExit`/`gracefulOnly` apps. **Ordinary close never escalates to termination.**
-- **Force close:** only through the separate explicit endpoint. For allowed apps it terminates only the processes that belong to that app's definition and returns `forceClosed` (or `alreadyStopped`). Requesting force close for OBS returns `403 force_close_not_allowed` and never terminates it. **Clients must ask the user for confirmation before closing OBS and before any force close.** OBS force close stays forbidden until milestone 4 can detect recording/streaming.
+- **Force close:** only through the separate explicit endpoint. For allowed apps it terminates only the processes that belong to that app's definition and returns `forceClosed` (or `alreadyStopped`). Requesting force close for OBS returns `403 force_close_not_allowed` and never terminates it, whatever its state. **Clients must ask the user for confirmation before closing OBS and before any force close.**
+- **Closing OBS:** right before sending the close message the agent asks OBS for its state. It refuses (`409`) while OBS is streaming, connecting a stream, recording or paused, while the replay buffer or the virtual camera is active, and whenever the state cannot be verified (no password, wrong password, WebSocket server disabled). OBS itself would otherwise open an "outputs are active" question on the PC that nobody is there to answer; the replay buffer may hold unsaved footage and the virtual camera may be feeding a call.
+- An `apps.json` entry that points to `obs64.exe` under another id keeps all OBS protections.
 - Claude's default `closeBehavior` is conservatively set to `minimizeToTray`: its bundled text says closing the window usually leaves it running in the system tray. This was not live-verified during implementation; see the manual checklist below.
 
 ## API
@@ -357,8 +361,54 @@ Explicit force close for apps configured with `allowForceClose` (never OBS). Cli
 | --- | --- | --- |
 | `401` | `unauthorized` | Missing, malformed, unknown or revoked device token. |
 | `403` | `force_close_not_allowed` | Force close is forbidden for this app (always for OBS). |
+| `409` | `obs_streaming`, `obs_recording`, `obs_replay_buffer_active`, `obs_virtual_camera_active`, `obs_state_unverified` | OBS was not asked to close because it is busy or its state could not be verified. |
 | `404` | `app_not_found` | The id is not in the local allowlist. |
 | `500` | `launch_failed`, `close_failed`, `force_close_failed` | Sanitized operation failure; no paths or internal exception details are returned. |
+
+### OBS endpoints
+
+All require the bearer token. The agent talks to OBS only at `127.0.0.1:4455` with obs-websocket 5.x. Every route is one fixed operation; there is no way to send an arbitrary OBS request. Scene and input ids are opaque values from the state response and are resolved against the live OBS lists.
+
+| Endpoint | Action |
+| --- | --- |
+| `GET /api/obs` | Current state |
+| `POST /api/obs/record/start`, `/record/pause`, `/record/resume` | Recording |
+| `POST /api/obs/record/stop` | Stop recording; needs `{ "confirm": true }` |
+| `POST /api/obs/stream/start`, `/stream/stop` | Streaming; both need `{ "confirm": true }` |
+| `POST /api/obs/scenes/{id}/activate` | Switch the program scene |
+| `POST /api/obs/inputs/{id}/mute`, `/unmute` | Mute an audio input |
+
+Commands are idempotent (starting a running recording does nothing) and return the same body as `GET /api/obs`:
+
+```json
+{
+  "connection": "connected",
+  "stream": { "active": false, "reconnecting": false, "durationMs": 0 },
+  "record": { "active": true, "paused": false, "durationMs": 754000 },
+  "virtualCameraActive": false,
+  "currentSceneId": "5c412a262086b9701cda0630",
+  "scenes": [{ "id": "5c412a262086b9701cda0630", "name": "Game" }],
+  "inputs": [{ "id": "25d21617e095d7cc24f52542", "name": "Mic/Aux", "muted": false }]
+}
+```
+
+`connection` is `connected`, `notRunning`, `passwordRequired`, `authenticationFailed` or `unavailable`; the other fields are present only when connected. `replayBufferActive` and `virtualCameraActive` are omitted when OBS does not have that output available.
+
+| Status | `error` | Meaning |
+| --- | --- | --- |
+| `400` | `confirmation_required` | The request lacked `{ "confirm": true }`. Clients must ask the user first. |
+| `404` | `obs_scene_not_found`, `obs_input_not_found` | The id is not in OBS any more. |
+| `409` | `obs_not_recording`, `obs_request_failed` | OBS cannot do that now. |
+| `503` | `obs_not_running`, `obs_password_required`, `obs_authentication_failed`, `obs_unavailable` | No usable OBS connection; nothing was sent. |
+| `503` | `obs_result_unknown` | The connection was lost after sending the command. It is not repeated. |
+
+### Set up OBS
+
+1. In OBS open **Tools > WebSocket Server Settings**, tick **Enable WebSocket server**, keep port `4455` and authentication enabled.
+2. Use **Show Connect Info** to copy the password.
+3. In the Deckhand tray choose **OBS connection...**, paste it and press **Save password**. The dialog tests the connection right away.
+
+The password is encrypted with DPAPI for your Windows account, is never logged and is never part of an API response.
 
 ## Try it from this PC
 
@@ -449,10 +499,11 @@ The Android client is a native Kotlin app in `android/` (`com.deckhand.app`). It
 ### Screens and behavior
 
 - **Pairing screen:** enter the PC IP/host, port (default `47470`), the one-time code from the tray, and a device name; tap **Fetch certificate**. The phone opens a TLS connection and reads only the server's leaf certificate SHA-256 fingerprint; no HTTP request, code or token is sent. Compare the displayed fingerprint with the PC tray, then tap **Confirm & pair**. Only then does the phone open a new connection pinned to that fingerprint and send `POST /api/pair`. A fingerprint mismatch or untrusted certificate aborts before any HTTP bytes are written. The code is single-use on the PC; if it expired or was invalidated, create a new code in the tray.
-- **Main screen:** shows the current PC address and allowlisted apps with running state and **Launch** / **Close** buttons. Closing OBS (or any `gracefulOnly` app) asks for confirmation. **Force close** is shown only for apps whose server-provided `forceCloseAllowed` is `true` (never OBS) and always asks for confirmation. Actions are serialized per app; buttons show busy state while a request is in flight. One phone layout is used for narrow screens and a two-column grid for tablets (`sw600dp`).
-- **Edit address:** change the PC IP/host or port without re-pairing. The device token and pinned certificate fingerprint are preserved. If the new address presents a different certificate, the request is refused before the token is sent and the app tells you to pair again.
-- **Re-pair:** starts a fresh pairing flow and replaces the saved session on success.
-- **No background polling:** the app loads the app list once when the main screen becomes visible (or on explicit **Refresh**, after an address change, or after pairing). A failed load stays failed until **Refresh** is tapped; rotating the screen does not auto-retry or duplicate requests. Pairing observation, pairing confirmation and app actions keep their single-flight state in the application-scoped controller, and a pending action confirmation survives rotation.
+- **Deck (main screen):** a grid of large live tiles: stream, record, pause, every audio input and every scene. Starting or stopping a stream and stopping a recording ask for confirmation; if the state changes while the dialog is open, the dialog closes instead of doing something else. If the PC stops answering, the last tiles stay visible but are dimmed and disabled. When OBS is closed the screen offers **Launch OBS**.
+- **Apps:** allowlisted apps with running state and **Launch** / **Close** buttons. Closing OBS (or any `gracefulOnly` app) asks for confirmation. **Force close** is shown only for apps whose server-provided `forceCloseAllowed` is `true` (never OBS) and always asks for confirmation. Actions are serialized per app; buttons show busy state while a request is in flight. One phone layout is used for narrow screens and a two-column grid for tablets (`sw600dp`).
+- **Connection:** change the PC IP/host or port without re-pairing, or start a new pairing. The device token and pinned certificate fingerprint are preserved. If the new address presents a different certificate, the request is refused before the token is sent and the app tells you to pair again.
+- **Pair again** (on the Connection screen) starts a fresh pairing flow and replaces the saved session on success.
+- **No background polling:** the deck reads the state about once per second, only while it is visible, over one kept-alive pinned TLS connection that is closed when you leave it. It slows down while the PC does not answer and stops when the token was revoked or the certificate changed. The app list is loaded once when the Apps screen becomes visible (or on explicit **Refresh**, after an address change, or after pairing). A failed load stays failed until **Refresh** is tapped; rotating the screen does not auto-retry or duplicate requests. Pairing observation, pairing confirmation and app actions keep their single-flight state in the application-scoped controller, and a pending action confirmation survives rotation.
 
 ### Android pairing and storage
 
@@ -477,8 +528,19 @@ Run this after installing the debug APK on the device (use `adb -s <serial>`). *
 3. Open **Pair a device...** in the tray, enter the LAN IP, code and device name on the phone, fetch the certificate and confirm the fingerprint matches the tray. Confirm pairing succeeds; the device appears in **Devices...**. Verify the app shows the app list and that `obs` shows `gracefulOnly` with **no Force close** button; Claude/WhatsApp/Discord show read-only state and buttons without being launched or closed.
 4. Rotate the phone on the main screen and during an in-progress action/confirmation; confirm no duplicate requests are sent (server log or device list) and the UI recovers with correct busy/state. Rotate during pairing observation/confirmation and confirm pairing is not duplicated or lost.
 5. Use **Refresh** to reload the list; stop the agent and tap **Refresh** to see the clear connection-refused message; start it again and confirm **Refresh** recovers. If OBS is installed and stopped, tap **Launch** for OBS (only OBS) and confirm the PC opens it; tap **Close** for OBS, verify the confirmation dialog mentions recording/streaming, cancel once and then confirm when nothing is recording. Confirm ordinary close never force-terminates OBS, and **Force close** is never offered for OBS.
-6. Use **Edit address** to change e.g. between the PC's LAN IP and hostname (same certificate): the list still loads and no re-pairing is needed. Point it at an unreachable address/port and confirm clear errors; then restore the correct address. Revoke the device in the tray **Devices...**, tap **Refresh**, and confirm the app reports the token is revoked and asks you to pair again with **Re-pair**.
+6. Use **Connection** to change e.g. between the PC's LAN IP and hostname (same certificate): the list still loads and no re-pairing is needed. Point it at an unreachable address/port and confirm clear errors; then restore the correct address. Revoke the device in the tray **Devices...**, tap **Refresh**, and confirm the app reports the token is revoked and asks you to pair again with **Pair again** on the Connection screen.
 7. Confirm the app does not poll in the background: leave it on another screen or press Home, watch PC/server activity (or Wi-Fi/data usage), and verify no repeated requests until you return/refresh. Check that the token never appears in logcat (`adb -s <serial> logcat`) or in saved app data in plaintext.
+
+### OBS deck verification checklist
+
+Do this with OBS only, and never start a real stream just to test.
+
+1. With OBS closed, open the deck: it says OBS is not running. Tap **Launch OBS** and wait for the tiles.
+2. Without a saved password the deck explains where to enter it. Save a wrong one, then the right one, in the tray.
+3. Switch scenes and mute or unmute inputs from the phone, then change them in OBS: the tiles follow within about a second.
+4. Tap **Stream** and cancel the dialog. Nothing must happen in OBS.
+5. Record a short clip: start, pause, resume, stop with confirmation. While it records, **Close** for OBS on the Apps screen must be refused. Repeat the refusal with the replay buffer and the virtual camera running.
+6. Turn Wi-Fi off on the phone: the tiles dim and stop reacting. Turn it on: they recover by themselves.
 
 ## Firewall for phone access
 
@@ -513,9 +575,9 @@ This command is intentionally **not** run by the build, tests, or agent.
 
 ## Tests
 
-`dotnet test Deckhand.slnx` runs 69 .NET tests. None of them launch, close or terminate real applications; all app tests use an in-memory fake runtime.
+`dotnet test Deckhand.slnx` runs the .NET tests. None of them launch, close or terminate real applications; all app tests use an in-memory fake runtime.
 
-`android\gradlew.bat testDebugUnitTest` runs 48 JVM tests for the pure Kotlin Android logic (no Android framework required): fingerprint/hex normalization and matching, server address validation, JSON request/response/error codecs and action outcome checks, error message mapping, encrypted session storage/address preservation/decrypt-failure reset, pairing confirmation gating/single-flight/save/failure/cancel, action availability/confirmation policies and duplicate-action gating. Lint checks the Android code/resources/API 25 compatibility.
+`android\gradlew.bat testDebugUnitTest` runs the JVM tests for the Kotlin logic and the TLS transport (no Android device required): fingerprint/hex normalization and matching, server address validation, JSON request/response/error codecs and action outcome checks, error message mapping, encrypted session storage/address preservation/decrypt-failure reset, pairing confirmation gating/single-flight/save/failure/cancel, action availability/confirmation policies and duplicate-action gating. Lint checks the Android code/resources/API 25 compatibility.
 
 - **PairingServiceTests:** code format, single use, normalization, expiry, wrong-code counting, invalidation after 5 failed attempts, replacement by a new code, device name validation, clearing.
 - **PairingRateLimiterTests:** per-source limit, global limit, sliding window recovery, rejected attempts not counted.
@@ -523,6 +585,7 @@ This command is intentionally **not** run by the build, tests, or agent.
 - **CertificateTests:** 10-year self-signed certificate with SANs and server-auth EKU, fingerprint formatting, reuse when IP addresses change, replacement when expired, settings defaults/validation.
 - **AppsConfigTests:** default config generation with and without detected OBS, generated `apps.json` template and environment-variable expansion, malformed config rejection, duplicate/invalid ids, launch validation, OBS/gracefulOnly force-close rejection.
 - **AppManagerTests:** running state/policies, launch once vs foreground-verified `broughtToFront` vs `alreadyRunning`, activation for tray-hidden apps, OBS graceful-only, sanitized failures, ordinary close never force-terminates, explicit force close policy and OBS rejection.
+- **ObsServiceTests, ObsApiIntegrationTests:** the real WebSocket client against a fake obs-websocket 5.x server: authentication, state, fixed commands, confirmations, reconnects, and every reason to refuse closing OBS.
 - **ApiIntegrationTests:** real Kestrel HTTPS server with pinned certificate: pair then status, 401 cases, revocation, code invalidation after 5 failures and 429 rate limiting, invalid device names, unknown code.
 - **AppApiIntegrationTests:** app endpoint auth, allowlist state/policies, launch/close/force-close responses and outcomes, OBS force-close 403, sanitized launch errors, unknown ids, client bodies/query ignored, ordinary close never force-terminates.
 
@@ -541,6 +604,6 @@ This command is intentionally **not** run by the build, tests, or agent.
 1. **Agent skeleton, HTTPS API and device pairing.** Done: tray app, HTTPS API, self-signed certificate, pairing with code, rate limiting, hashed tokens, revocation, status endpoint, tests, try-it script.
 2. **Launch and close allowlisted apps.** Done: local `apps.json` allowlist, OBS detection at first run, authenticated app endpoints, single-instance launch/foreground verification, graceful close policies, explicit force close with OBS forbidden, extended try script with Credential Manager storage, tests and manual real-app checklist.
 3. **Android app.** Done: native Kotlin/XML app in `android/` (`minSdk 25`), phone and tablet layouts, dark theme, certificate-fingerprint-confirmed pairing with pinned TLS, Keystore-encrypted token storage, app list with launch/close and policy/confirmation-gated force close, editable PC address preserving token/pin, clear errors, no background polling, rotation-safe single-flight operations, JVM unit tests, clean Android lint, APK build/install docs and OBS-only manual device checklist.
-4. OBS control via `obs-websocket`.
+4. **OBS stream deck.** Done: loopback-only obs-websocket client, DPAPI-protected password entered in the tray, fixed endpoints, OBS close protection, live tile grid on Android with confirmations and keep-alive polling only while visible.
 5. Hardware monitoring and WHEA errors.
 6. `winget` and extras.

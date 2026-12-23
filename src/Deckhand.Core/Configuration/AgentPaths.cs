@@ -21,6 +21,8 @@ public sealed class AgentPaths
 
     public string AppsFile => Path.Combine(RootDirectory, "apps.json");
 
+    public string ObsFile => Path.Combine(RootDirectory, "obs.json");
+
     public static AgentPaths ForCurrentUser()
     {
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);

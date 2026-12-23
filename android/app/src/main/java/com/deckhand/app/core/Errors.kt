@@ -45,6 +45,9 @@ interface DeckhandTransport {
         request: TransportRequest,
         timeoutMs: Int,
     ): TransportResult
+
+    /** Closes a kept-alive connection, if any. */
+    fun disconnect() = Unit
 }
 
 enum class ErrorContext {
@@ -54,6 +57,29 @@ enum class ErrorContext {
 }
 
 object ErrorMapper {
+    /** Fixed texts for known error codes; server-provided messages are never shown. */
+    private val commandMessages = mapOf(
+        "confirmation_required" to "The PC needs a confirmation for this action. Try again.",
+        "obs_streaming" to "OBS is streaming. Stop the stream first.",
+        "obs_recording" to "OBS is recording. Stop the recording first.",
+        "obs_replay_buffer_active" to
+            "The OBS replay buffer is active and may hold unsaved footage. Stop it in OBS on the PC first.",
+        "obs_virtual_camera_active" to "The OBS virtual camera is in use. Stop it in OBS on the PC first.",
+        "obs_state_unverified" to
+            "OBS is running but the PC cannot check whether it is recording or streaming, so nothing was done.",
+        "obs_not_running" to "OBS is not running.",
+        "obs_password_required" to
+            "OBS needs its WebSocket password. Enter it on the PC: Deckhand tray, OBS connection.",
+        "obs_authentication_failed" to
+            "OBS rejected the saved password. Update it on the PC: Deckhand tray, OBS connection.",
+        "obs_unavailable" to "OBS did not answer. Check that its WebSocket server is enabled.",
+        "obs_scene_not_found" to "That scene is no longer in OBS.",
+        "obs_input_not_found" to "That audio input is no longer in OBS.",
+        "obs_not_recording" to "OBS is not recording.",
+        "obs_request_failed" to "OBS refused the request. Check OBS on the PC.",
+        "obs_result_unknown" to "The connection to OBS was lost. Check its state before trying again.",
+    )
+
     fun networkMessage(kind: NetworkFailureKind, address: ServerAddress): String = when (kind) {
         NetworkFailureKind.UNKNOWN_HOST ->
             "Cannot find the PC at ${address.host}. Check the IP address and Wi-Fi."
@@ -90,6 +116,7 @@ object ErrorMapper {
                 "This device's token is missing, invalid, or revoked. Pair again."
             statusCode == 403 && code == "force_close_not_allowed" ->
                 "Force close is not allowed for this app."
+            code != null && commandMessages.containsKey(code) -> commandMessages.getValue(code)
             statusCode == 403 ->
                 "The PC refused this request."
             statusCode == 404 && code == "app_not_found" ->

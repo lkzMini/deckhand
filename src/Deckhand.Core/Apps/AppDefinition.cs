@@ -52,13 +52,22 @@ public sealed record AppDefinition
     public bool AllowForceClose { get; init; }
 
     /// <summary>
+    /// Whether this entry is OBS, by id or by executable, so that a renamed entry keeps its protections.
+    /// </summary>
+    [JsonIgnore]
+    public bool IsObs =>
+        string.Equals(Id, "obs", StringComparison.OrdinalIgnoreCase)
+        || (Launch.Type == AppLaunchKind.Executable
+            && Path.GetFileNameWithoutExtension(Launch.Path).ToLowerInvariant() is "obs64" or "obs32" or "obs");
+
+    /// <summary>
     /// Whether an explicit force close is permitted for this app. OBS is always excluded.
     /// </summary>
     [JsonIgnore]
     public bool CanForceClose =>
         AllowForceClose
         && CloseBehavior != AppCloseBehavior.GracefulOnly
-        && !string.Equals(Id, "obs", StringComparison.OrdinalIgnoreCase);
+        && !IsObs;
 }
 
 public sealed record AppsConfig

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:paddingLeft="@dimen/screen_padding"
+    android:paddingTop="12dp"
+    android:paddingRight="@dimen/screen_padding"
+    android:paddingBottom="6dp">
+
+    <include layout="@layout/view_header" />
+
+    <include layout="@layout/view_banner" />
+
+    <ProgressBar
+        android:id="@+id/loading_indicator"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="8dp"
+        android:layout_marginTop="4dp"
+        android:indeterminate="true"
+        android:indeterminateTint="@color/accent_stroke"
+        android:visibility="invisible" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <GridView
+            android:id="@+id/apps_grid"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:horizontalSpacing="@dimen/tile_spacing"
+            android:listSelector="@android:color/transparent"
+            android:numColumns="@integer/card_columns"
+            android:paddingBottom="8dp"
+            android:scrollbarStyle="outsideOverlay"
+            android:stretchMode="columnWidth"
+            android:verticalSpacing="@dimen/tile_spacing" />
+
+        <TextView
+            android:id="@+id/empty_text"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:lineSpacingMultiplier="1.15"
+            android:padding="24dp"
+            android:textColor="@color/text_secondary"
+            android:textSize="@dimen/body_size"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <Button
+        android:id="@+id/refresh_button"
+        style="@style/DeckhandButton.Secondary"
+        android:layout_width="match_parent"
+        android:layout_marginTop="6dp"
+        android:text="@string/action_refresh" />
+
+    <include layout="@layout/view_nav" />
+</LinearLayout>

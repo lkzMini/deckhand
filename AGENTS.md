@@ -17,13 +17,15 @@ Implement only the requested milestone; do not build ahead into later milestones
 1. **Agent skeleton, HTTPS API and device pairing.** (Done)
 2. **Launch and close allowlisted apps.** (Done)
 3. **Android app.** (Done)
-4. OBS control via `obs-websocket`.
+4. **OBS stream deck.** (Done)
 5. Hardware monitoring and WHEA errors.
 6. `winget` and extras.
 
 Milestone 1 complete: tray app, HTTPS API, self-signed certificate generated on first run, pairing (short-lived one-time code + certificate fingerprint shown in tray), rate-limited pairing, tokens stored hashed, device revocation, single protected `GET /api/status` endpoint, tests, try-it script.
 
 Milestone 2 complete: local `apps.json` allowlist, OBS detection on first run, authenticated app list/launch/close/force-close endpoints, single-instance launch with verified foreground reporting, graceful close policies, explicit force close (forbidden for OBS), extended try script with Windows Credential Manager storage, tests using a fake runtime, manual real-app checklist in `README.md`.
+
+Milestone 4 complete: loopback-only OBS client with DPAPI-protected password, fixed OBS endpoints, OBS close protection, Android tile deck with live state and confirmations.
 
 Milestone 3 complete: native Kotlin/XML Android app in `android/` (`com.deckhand.app`, `minSdk 25`), phone and `sw600dp` tablet layouts, dark framework theme, fingerprint-confirmed pairing over pinned TLS, Android Keystore AES-GCM token storage in private SharedPreferences, app list with launch/close and conditional confirmed force close, editable PC address preserving token/pin, clear error messages, no background polling, rotation-safe single-flight controller, 48 JVM unit tests, clean Android lint, APK build/install docs and OBS-only manual device checklist in `README.md`.
 
@@ -83,7 +85,7 @@ Milestone 3 complete: native Kotlin/XML Android app in `android/` (`com.deckhand
 - OBS must never be hardcoded to a machine-specific drive/path. Detect it when generating the default config from the Start Menu shortcut (target and "Start in" directory), then uninstall registry, then standard install folders. If not found, omit `obs` from `apps.json` with a clear message to add it manually.
 - Claude launches via MSIX AUMID `Claude_pzs8sxrjxfjjc!Claude`; process matching must only match processes under the current package install location, never Claude Code CLI processes under `%LOCALAPPDATA%\Claude-Data`.
 - WhatsApp launches via MSIX AUMID `5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App`; it can be running hidden in the tray with no main window (`MainWindowHandle == 0`).
-- Discord launches via `%LOCALAPPDATA%\Discord\Update.exe --processStart Discord.exe`; never pin an `app-x.y.z` folder; match `Discord.exe` only under `%LOCALAPPDATA%\Discord\app-*`.
+- Discord launches via `%LOCALAPPDATA%\Discord\Update.exe --processStart Discord.exe`; never pin a version folder; match `Discord.exe` only directly inside an immediate subfolder of `%LOCALAPPDATA%\Discord` (Discord moved from `app-x.y.z` to `phoenix-x.y.z` in late 2026), never the root launcher stub (`SquirrelProcessMatcher`).
 - Claude `closeBehavior` default is conservatively `minimizeToTray` based on bundled evidence; live close behavior was intentionally not tested and must stay documented in the `README.md` manual checklist.
 
 ### Launch and close behavior
@@ -91,7 +93,7 @@ Milestone 3 complete: native Kotlin/XML Android app in `android/` (`com.deckhand
 - Endpoints (all bearer-authenticated): `GET /api/apps`, `POST /api/apps/{id}/launch`, `POST /api/apps/{id}/close`, `POST /api/apps/{id}/force-close` (force close is a separate explicit endpoint).
 - Launch a stopped app once → `started`. Launch an already-running app must restore/bring to front or use normal single-instance activation (MSIX/Squirrel), never start a second instance. Report `broughtToFront` only after verifying the app actually reached the foreground; otherwise report `alreadyRunning`. Operations for the same app are serialized.
 - Ordinary close: graceful `WM_CLOSE`, wait about 4 seconds, never escalate to termination. Hidden `minimizeToTray` app → `runningInTray` without sending a close message. Outcomes: `closed`, `runningInTray`, `stillRunning`, `alreadyStopped`.
-- OBS `closeBehavior` is always `gracefulOnly`, `allowForceClose` is rejected by validation, and runtime force-close for OBS is always forbidden (`403 force_close_not_allowed`), even if config is hand-edited, until milestone 4 can detect recording/streaming.
+- OBS `closeBehavior` is always `gracefulOnly`, `allowForceClose` is rejected by validation, and runtime force-close for OBS is always forbidden (`403 force_close_not_allowed`), even if config is hand-edited or the entry is renamed (`AppDefinition.IsObs` also matches `obs64.exe`).
 - **Clients must ask for user confirmation before closing OBS and before any force close.**
 - Force close outcomes: `forceClosed`, `alreadyStopped`; terminate only processes owned by that app definition. Unknown ids → `404 app_not_found`; operation failures → `500` sanitized `launch_failed`/`close_failed`/`force_close_failed` with no paths or internal details.
 - `GET /api/apps` response items: `id`, `name`, `running`, `closeBehavior`, `forceCloseAllowed`. Launch/close/force-close responses include `id`, `running`, `outcome` using the values above.
@@ -107,22 +109,22 @@ Milestone 3 complete: native Kotlin/XML Android app in `android/` (`com.deckhand
 ### Structure and toolchain
 
 - Single Android app module in `android/` with package/applicationId `com.deckhand.app`; Gradle wrapper 8.7, AGP 8.5.2, Kotlin 2.0.20, `compileSdk`/`targetSdk` 35, `minSdk` 25, Java/Kotlin target 17. `android.useAndroidX=false`; no Compose, no AndroidX/Material runtime dependencies, no Google Play Services. Only framework views/APIs (`Theme.Material.NoActionBar` dark theme). Test-only deps: JUnit 4.13.2 and `org.json:json:20240303` for JVM tests.
-- `com.deckhand.app.core` is pure Kotlin (no Android imports) and unit-tested on the JVM: fingerprint/hex, address parsing, JSON codec, error mapping, session store abstraction, pairing state machine, action policies. `com.deckhand.app.platform` holds Android glue: raw `SSLSocket` transport, Keystore cipher + SharedPreferences store, application-scoped `DeckhandController`. `DeckhandApplication` is the composition root. Activities/views (`MainActivity`, `PairingActivity`, `AddressActivity`, `AppsAdapter`, `UiUtils`) stay thin and re-render from controller snapshots.
+- `com.deckhand.app.core` is pure Kotlin (no Android imports) and unit-tested on the JVM: fingerprint/hex, address parsing, JSON codec, error mapping, session store abstraction, pairing state machine, action policies. `com.deckhand.app.platform` holds Android glue: raw `SSLSocket` transport, Keystore cipher + SharedPreferences store, application-scoped `DeckhandController`. `DeckhandApplication` is the composition root. Activities/views (`MainActivity` = deck, `AppsActivity`, `PairingActivity`, `AddressActivity`, adapters, `UiUtils`) stay thin and re-render from controller snapshots.
 - Build/lint/test commands from `android/` require `JAVA_HOME` (JDK 17+, e.g. Android Studio JBR) and `ANDROID_HOME` (Android SDK) in the shell. `gradlew.bat lintDebug` must stay clean; keep API-25 compatibility (guard newer APIs with version checks, e.g. edge-to-edge insets only on API 30+). An API 35 emulator does not validate the API 25 baseline.
 
 ### Pairing, pinning and storage
 
 - Pairing screen takes PC IP/host, port (default `47470`), one-time code and device name. **Fetch certificate** opens a TLS connection, reads the leaf certificate SHA-256 fingerprint, and sends no HTTP bytes. The phone displays that fingerprint; the user compares it visually with the PC tray. **The code must not be sent until the user taps Confirm & pair.**
 - Confirmation starts a separate TLS connection whose `X509TrustManager` accepts only the confirmed leaf fingerprint; mismatch fails before any headers/code/token bytes are written. Hostname verification is intentionally replaced by certificate pinning so PC IP changes keep working. Observation uses a trust-all manager only to read the leaf cert before any HTTP data exists.
-- Both pairing and API traffic use raw `SSLSocket` HTTP/1.1 with timeouts, no redirects, no proxy, no retries, response size limit. Token format from the pairing response is validated (`[A-Za-z0-9_-]{16,512}`) before use in headers. Pairing code/device name are validated client-side using the same rules as the PC.
+- Both pairing and API traffic use raw `SSLSocket` HTTP/1.1 with timeouts, no redirects, no proxy, response size limit. Only a `GET` on a dead kept-alive connection is repeated; commands are never sent twice. Token format from the pairing response is validated (`[A-Za-z0-9_-]{16,512}`) before use in headers. Pairing code/device name are validated client-side using the same rules as the PC.
 - Token is encrypted with AES-256-GCM using a non-exportable Android Keystore key (`AES/GCM/NoPadding`, random IV, 128-bit tag) and stored with hex IV/ciphertext plus pinned fingerprint, host/port and device metadata in private `SharedPreferences` (`MODE_PRIVATE`). Plaintext token/code never written to storage or logs and never included in saved instance state. `allowBackup=false` plus backup/data-extraction exclusion rules. Decrypt failure or corrupted metadata clears the session and requires pairing; code field has `saveEnabled=false` and is cleared/not restored across rotation.
 - Editing the PC address updates only host/port and **preserves the token and pinned fingerprint**. A certificate mismatch at the new address refuses before sending the token and explains re-pairing. `401` tells the user to re-pair; it does not silently re-pair.
 
 ### Main screen, actions and lifecycle
 
-- Main screen shows current address, app list with running state, phone `ListView` and `sw600dp` `GridView`, **Refresh**, **Edit address**, **Re-pair**, launch/close actions. **Never offer force close unless server-provided `forceCloseAllowed` is true** (never for OBS). Confirm before closing OBS / any `gracefulOnly` app and before every force close. Validate action responses against action-specific outcomes and running state.
+- The Apps screen shows the app list with running state in a `GridView` (one column, two on `sw600dp`), **Refresh** and launch/close actions. Address editing and re-pairing live on the Connection screen (`AddressActivity`), reachable from every header. **Never offer force close unless server-provided `forceCloseAllowed` is true** (never for OBS). Confirm before closing OBS / any `gracefulOnly` app and before every force close. Validate action responses against action-specific outcomes and running state.
 - Operations are single-flight: `PairingCoordinator` keeps pairing state and code in an application-scoped controller; `ActionGate` prevents duplicate per-app actions; pairing/load/action callbacks carry operation IDs/epochs to ignore stale results. Rotation/recreation re-renders from controller state: pairing observation/confirmation/pairing is not restarted or duplicated, in-flight actions continue, and pending main-screen confirmation dialogs are saved/restored via instance state (without clearing pending on rotation).
-- **No background polling:** apps load once when main becomes visible for a new session/address (`NOT_LOADED`), on explicit Refresh, or after address/session change. Failed loads stay `FAILED` until manual refresh so rotation does not auto-retry. Callbacks only update controller state; no timers or polling loops.
+- **No background polling:** apps load once when the Apps screen becomes visible for a new session/address (`NOT_LOADED`), on explicit Refresh, or after address/session change. Failed loads stay `FAILED` until manual refresh so rotation does not auto-retry. Callbacks only update controller state. The only timers are in `LiveFeature`, which polls strictly between `onStart` and `onStop` of the screen that shows it.
 - Clear user-facing errors for unknown host, connection refused, timeout, no route, TLS/pin mismatch, revoked/invalid token, wrong/expired code, 403 OBS force close forbidden, 404 unknown app, 429 with wait seconds and sanitized 500s; never expose internal server messages/paths.
 
 ### Device testing safety
@@ -130,6 +132,29 @@ Milestone 3 complete: native Kotlin/XML Android app in `android/` (`com.deckhand
 - Automated tests never launch/close/force-close real apps; UI manual verification uses **only OBS** for real actions. Never launch, close or force-close Claude, Discord or WhatsApp during development/testing; verify them read-only in the list.
 - Ask which device to use before installing an APK; always target explicitly with `adb -s <serial>`. Verify `adb devices` first. Never install/run on an unauthorized or unknown device without confirmation.
 - Do not run firewall rules or change Windows network profile/firewall during development. Documentation only: check `Get-NetConnectionProfile` shows `NetworkCategory : Private`; existing firewall command uses the Release executable path `src\Deckhand.Agent\bin\Release\net10.0-windows\Deckhand.Agent.exe`.
+
+## Milestone 4 design decisions (keep these invariants)
+
+### Agent
+
+- `ObsService` (`Deckhand.Core/Obs`) is the only code that talks to OBS: obs-websocket 5.x at `127.0.0.1:4455`, fixed operations only. Never add a generic request endpoint or take a request type from a client. Event subscriptions are 0; state is read on demand with one request batch and cached for 400 ms so several devices share a read.
+- The receive loop must keep running for the life of the connection: it answers the close handshake, otherwise OBS waits for Deckhand when it exits.
+- The password is entered only in the tray (`ObsDialog`), stored in `obs.json` through `ISecretProtector` (DPAPI, current user, fixed entropy). Never log it, return it, or show a saved one. A rejected password is not retried for 30 seconds unless it changes.
+- Scene and input ids are the first 24 hex digits of SHA-256 of the name: opaque, URL-safe and resolved against the live list on every command.
+- Commands read fresh state first, are idempotent and are sent at most once. If the connection dies after sending, report `obs_result_unknown`; never retry. A disconnecting phone cancels only the wait for the lock, never a command in progress.
+- `{ "confirm": true }` is required for disruptive actions (`confirmation_required` otherwise). It is a guard against client bugs, in addition to the dialog.
+- **Closing OBS** requires `ObsActivity.Idle`, read directly (never cached) right before `WM_CLOSE`. Streaming, reconnecting, a stream or recording started by Deckhand in the last 20 seconds, recording or paused, replay buffer, virtual camera and "cannot verify" all refuse with `409`. Replay buffer and virtual camera are included because OBS counts them as active outputs: it would open a modal question on the PC, and closing would lose unsaved footage or cut a camera feed. Status code 604 for those two means "not available", which counts as verified inactive.
+
+### Android
+
+- `MainActivity` (deck) is the root screen; other tabs sit directly on top of it (`ScreenActivity`, `NavTab`). `ScreenActivity` owns the header, banner, navigation bar and the single confirmation dialog, stored by key across rotation and re-evaluated on every render.
+- A confirmation key contains the exact action, so a pending "stop stream" can never become "start stream".
+- `LiveState` (pure, tested) drops poll results that overlap a command and marks the last value stale after a failure; stale tiles are disabled. `PollPolicy` backs off up to 15 seconds and stops on 401, 404 and pin mismatch.
+- Polling and commands use separate threads and transports (`RequestLane`). Only the poll transport keeps its connection alive; it is released when the screen stops.
+
+### Verification without devices
+
+- OBS client changes can be checked against a real OBS without touching the user's profile: run a copy of the OBS folder with `--portable --multi` and another WebSocket port. Never start a stream, and ask before recording.
 
 ## Repository layout
 
@@ -140,18 +165,19 @@ src/Deckhand.Core/
   Configuration/    AgentPaths, AgentSettings, AgentSettingsStore, AtomicFile
   Devices/          DeviceStore, DeviceInfo
   Network/          NetworkAddresses
+  Obs/              ObsService, ObsWebSocketSession, ObsSettingsStore, ObsModels
   Pairing/          PairingService, PairingRateLimiter
   Security/         TokenGenerator
-src/Deckhand.Api/   DeckhandServer, DeckhandServerOptions, DeviceTokenAuthenticationHandler, ApiContracts
-src/Deckhand.Agent/ Program, TrayApplicationContext, PairingDialog, DevicesDialog, IconFactory, WindowsAppRuntime, ObsInstallLocator
+src/Deckhand.Api/   DeckhandServer, ObsEndpoints, DeckhandServerOptions, DeviceTokenAuthenticationHandler, ApiContracts
+src/Deckhand.Agent/ Program, TrayApplicationContext, PairingDialog, DevicesDialog, ObsDialog (+ DialogLayout), IconFactory, WindowsAppRuntime, WindowsObsSupport, ObsInstallLocator
 tests/Deckhand.Tests/
 scripts/try-api.ps1
 android/
   app/src/main/java/com/deckhand/app/
-    core/           Fingerprint, ServerAddress, ApiCodec, Errors, SessionStore, PairingCoordinator, AppActionPolicy
-    platform/       SocketTlsTransport, KeystoreTokenCipher (SharedPreferencesStore), DeckhandController
-    *.kt            DeckhandApplication, MainActivity, PairingActivity, AddressActivity, AppsAdapter, UiUtils
-  app/src/main/res/ layouts (phone + layout-sw600dp), values (theme/colors/strings), drawables, xml backup rules
+    core/           Fingerprint, ServerAddress, Json, ApiCodec, Errors, SessionStore, PairingCoordinator, AppActionPolicy, LiveState, ObsModels
+    platform/       SocketTlsTransport, KeystoreTokenCipher (SharedPreferencesStore), DeckhandController, LiveFeature
+    *.kt            DeckhandApplication, ScreenActivity, MainActivity (deck), AppsActivity, PairingActivity, AddressActivity, TileAdapter, AppsAdapter, UiUtils
+  app/src/main/res/ layouts (shared, sized by values-sw600dp; pairing has a layout-sw600dp variant), values (theme/colors/strings), drawables, xml backup rules
   app/src/test/java/com/deckhand/app/core/  JVM unit tests
 ```
 

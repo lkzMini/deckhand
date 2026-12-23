@@ -5,6 +5,7 @@ using Deckhand.Api;
 using Deckhand.Core.Apps;
 using Deckhand.Core.Certificates;
 using Deckhand.Core.Devices;
+using Deckhand.Core.Obs;
 using Deckhand.Core.Pairing;
 
 namespace Deckhand.Tests;
@@ -271,12 +272,29 @@ internal sealed class FakeAppRuntime : IAppRuntime
     }
 }
 
+/// <summary>Reversible stand-in for DPAPI that still hides the plaintext on disk.</summary>
+internal sealed class FakeSecretProtector : ISecretProtector
+{
+    public byte[] Protect(byte[] plaintext) => [0x5A, .. plaintext.Select(value => (byte)(value ^ 0x5A))];
+
+    public byte[] Unprotect(byte[] protectedData) => protectedData is [0x5A, .. var rest]
+        ? rest.Select(value => (byte)(value ^ 0x5A)).ToArray()
+        : throw new System.Security.Cryptography.CryptographicException("Not protected by this user.");
+}
+
+internal sealed class FakeObsProcessProbe : IObsProcessProbe
+{
+    public bool Running { get; set; } = true;
+
+    public bool IsRunning() => Running;
+}
+
 /// <summary>
 /// Hosts the real Kestrel server over HTTPS on a loopback ephemeral port for API integration tests.
 /// </summary>
 internal sealed class ApiTestHost : IAsyncDisposable
 {
-    public ApiTestHost(AppsConfig? appsConfig = null, FakeAppRuntime? runtime = null)
+    public ApiTestHost(AppsConfig? appsConfig = null, FakeAppRuntime? runtime = null, int? obsPort = null)
     {
         Time = new ManualTimeProvider();
         TempDirectory = new TempDirectory();
@@ -291,7 +309,13 @@ internal sealed class ApiTestHost : IAsyncDisposable
         AppManager = new AppManager(
             AppsConfig.Apps,
             AppRuntime,
+            _ => Task.FromResult(ObsActivity),
             static (_, _) => Task.CompletedTask);
+
+        ObsSettings = new ObsSettingsStore(Path.Combine(TempDirectory.Path, "obs.json"), new FakeSecretProtector());
+        ObsProcess = new FakeObsProcessProbe();
+        ObsPort = obsPort ?? GetFreeTcpPort();
+        Obs = new ObsService(ObsSettings, ObsProcess, Time, ObsPort);
 
         var port = GetFreeTcpPort();
         Server = DeckhandServer.Create(new DeckhandServerOptions
@@ -302,6 +326,7 @@ internal sealed class ApiTestHost : IAsyncDisposable
             Pairing = Pairing,
             RateLimiter = RateLimiter,
             Apps = AppManager,
+            Obs = Obs,
             TimeProvider = Time,
             AgentName = "Deckhand Agent",
             Version = "0.1.0-test",
@@ -325,6 +350,17 @@ internal sealed class ApiTestHost : IAsyncDisposable
     public FakeAppRuntime AppRuntime { get; }
 
     public AppManager AppManager { get; }
+
+    /// <summary>What the app manager is told when it checks OBS before closing it.</summary>
+    public ObsActivity ObsActivity { get; set; } = ObsActivity.Idle;
+
+    public ObsSettingsStore ObsSettings { get; }
+
+    public FakeObsProcessProbe ObsProcess { get; }
+
+    public int ObsPort { get; }
+
+    public ObsService Obs { get; }
 
     public X509Certificate2 Certificate { get; }
 
@@ -354,15 +390,25 @@ internal sealed class ApiTestHost : IAsyncDisposable
         };
     }
 
+    /// <summary>Creates a client that carries the token of a newly paired device.</summary>
+    public HttpClient CreateAuthorizedClient()
+    {
+        var pairing = Pairing.Pair(Pairing.GenerateCode().DisplayCode, "Test client");
+        var client = CreateClient();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", pairing.Token);
+        return client;
+    }
+
     public async ValueTask DisposeAsync()
     {
         await Server.StopAsync(TimeSpan.FromSeconds(2));
         await Server.DisposeAsync();
+        await Obs.DisposeAsync();
         Certificate.Dispose();
         TempDirectory.Dispose();
     }
 
-    private static int GetFreeTcpPort()
+    internal static int GetFreeTcpPort()
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();

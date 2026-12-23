@@ -26,7 +26,7 @@ object AppActionPolicy {
         action == AppAction.FORCE_CLOSE ->
             "Force close ${app.name}? Unsaved work will be lost and the app will be terminated immediately."
         app.id == "obs" ->
-            "Close ${app.name}? Make sure OBS is not recording or streaming before closing."
+            "Close ${app.name}? The PC refuses if OBS is recording or streaming, or if its state cannot be checked."
         else ->
             "Close ${app.name}? It will be asked to exit normally and will not be force closed."
     }

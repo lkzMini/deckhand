@@ -29,14 +29,20 @@ import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
 
 /**
- * HTTPS/1.1 transport built directly on SSLSocket.
+ * HTTPS/1.1 transport built directly on SSLSocket. Instances are not shared between threads.
+ *
+ * With [keepAlive] the pinned connection is reused for later requests to the same address and pin,
+ * which saves a TLS handshake per poll on slow phones. A request is repeated only when it is a GET
+ * and the kept connection turned out to be dead; commands are never sent twice.
  *
  * Observation only reads the leaf certificate and closes the socket without writing HTTP bytes.
  * Requests pin the leaf SHA-256 fingerprint in a custom trust manager before any headers or token
- * are written. The transport never follows redirects, never retries, never uses a proxy and never
+ * are written. The transport never follows redirects, never uses a proxy and never
  * logs request or response data.
  */
-class SocketTlsTransport : DeckhandTransport {
+class SocketTlsTransport(private val keepAlive: Boolean = false) : DeckhandTransport {
+    private var kept: Connection? = null
+
     override fun observeCertificate(address: ServerAddress, timeoutMs: Int): ObserveResult {
         return try {
             val context = SSLContext.getInstance("TLS")
@@ -62,28 +68,102 @@ class SocketTlsTransport : DeckhandTransport {
     ): TransportResult {
         val expectedPin = Fingerprint.normalize(pinnedFingerprint)
             ?: return TransportResult.Failure(NetworkFailureKind.PIN_MISMATCH)
-        return try {
-            val context = SSLContext.getInstance("TLS")
-            context.init(null, arrayOf<TrustManager>(PinnedTrustManager(expectedPin)), null)
-            (context.socketFactory.createSocket() as SSLSocket).use { socket ->
-                socket.connect(InetSocketAddress(address.host, address.port), timeoutMs)
-                socket.soTimeout = timeoutMs
-                socket.startHandshake()
-
-                // Defensive second check before any HTTP bytes are written.
-                val leaf = socket.session.peerCertificates.firstOrNull() as? X509Certificate
-                    ?: throw PinMismatchException()
-                if (!Fingerprint.matches(expectedPin, Fingerprint.sha256(leaf.encoded))) {
-                    throw PinMismatchException()
+        val reusable = takeReusable(address, expectedPin)
+        if (reusable != null) {
+            try {
+                return exchange(reusable, request, timeoutMs)
+            } catch (error: Exception) {
+                if (request.method != "GET" || error is SocketTimeoutException) {
+                    return TransportResult.Failure(classify(error))
                 }
-
-                writeRequest(socket, address, request)
-                readResponse(socket)
             }
+        }
+        return try {
+            exchange(connect(address, expectedPin, timeoutMs), request, timeoutMs)
         } catch (error: Exception) {
             TransportResult.Failure(classify(error))
         }
     }
+
+    override fun disconnect() {
+        kept?.close()
+        kept = null
+    }
+
+    /** Opens a connection that has proven to hold the pinned certificate. */
+    private fun connect(address: ServerAddress, expectedPin: String, timeoutMs: Int): Connection {
+        val context = SSLContext.getInstance("TLS")
+        context.init(null, arrayOf<TrustManager>(PinnedTrustManager(expectedPin)), null)
+        val socket = context.socketFactory.createSocket() as SSLSocket
+        try {
+            socket.connect(InetSocketAddress(address.host, address.port), timeoutMs)
+            socket.soTimeout = timeoutMs
+            socket.tcpNoDelay = true
+            socket.startHandshake()
+
+            // Defensive second check before any HTTP bytes are written.
+            val leaf = socket.session.peerCertificates.firstOrNull() as? X509Certificate
+                ?: throw PinMismatchException()
+            if (!Fingerprint.matches(expectedPin, Fingerprint.sha256(leaf.encoded))) {
+                throw PinMismatchException()
+            }
+            return Connection(socket, address, expectedPin)
+        } catch (error: Exception) {
+            closeQuietly(socket)
+            throw error
+        }
+    }
+
+    private fun exchange(connection: Connection, request: TransportRequest, timeoutMs: Int): TransportResult {
+        var reusable = false
+        try {
+            connection.socket.soTimeout = timeoutMs
+            writeRequest(connection.socket, connection.address, request)
+            val response = readResponse(connection.input)
+            reusable = keepAlive && response.reusable
+            return response.result
+        } finally {
+            if (reusable) {
+                connection.lastUsedNanos = System.nanoTime()
+                kept = connection
+            } else {
+                connection.close()
+            }
+        }
+    }
+
+    private fun takeReusable(address: ServerAddress, expectedPin: String): Connection? {
+        val connection = kept ?: return null
+        kept = null
+        val idleNanos = System.nanoTime() - connection.lastUsedNanos
+        if (connection.address == address && connection.pin == expectedPin &&
+            idleNanos < MAX_IDLE_NANOS && isAlive(connection)
+        ) {
+            return connection
+        }
+        connection.close()
+        return null
+    }
+
+    /** A healthy idle connection has nothing to read; end of stream or stray bytes mean it is unusable. */
+    private fun isAlive(connection: Connection): Boolean = try {
+        connection.socket.soTimeout = 1
+        connection.input.read()
+        false
+    } catch (_: SocketTimeoutException) {
+        true
+    } catch (_: IOException) {
+        false
+    }
+
+    private class Connection(val socket: SSLSocket, val address: ServerAddress, val pin: String) {
+        val input = BufferedInputStream(socket.inputStream)
+        var lastUsedNanos = 0L
+
+        fun close() = closeQuietly(socket)
+    }
+
+    private class Response(val result: TransportResult.HttpResponse, val reusable: Boolean)
 
     private fun writeRequest(socket: SSLSocket, address: ServerAddress, request: TransportRequest) {
         val bodyBytes = request.body?.toByteArray(Charsets.UTF_8)
@@ -92,26 +172,24 @@ class SocketTlsTransport : DeckhandTransport {
         headers.append("Host: ").append(address.hostHeader).append(':').append(address.port).append("\r\n")
         headers.append("Accept: application/json\r\n")
         headers.append("User-Agent: Deckhand-Android\r\n")
-        headers.append("Connection: close\r\n")
+        headers.append(if (keepAlive) "Connection: keep-alive\r\n" else "Connection: close\r\n")
         if (request.bearerToken != null) {
             headers.append("Authorization: Bearer ").append(request.bearerToken).append("\r\n")
         }
         if (bodyBytes != null) {
             headers.append("Content-Type: application/json; charset=utf-8\r\n")
-            headers.append("Content-Length: ").append(bodyBytes.size).append("\r\n")
+        }
+        if (bodyBytes != null || request.method == "POST") {
+            headers.append("Content-Length: ").append(bodyBytes?.size ?: 0).append("\r\n")
         }
         headers.append("\r\n")
 
         val output = socket.outputStream
-        output.write(headers.toString().toByteArray(Charsets.UTF_8))
-        if (bodyBytes != null) {
-            output.write(bodyBytes)
-        }
+        output.write(headers.toString().toByteArray(Charsets.UTF_8) + (bodyBytes ?: ByteArray(0)))
         output.flush()
     }
 
-    private fun readResponse(socket: SSLSocket): TransportResult.HttpResponse {
-        val input = BufferedInputStream(socket.inputStream)
+    private fun readResponse(input: InputStream): Response {
         val statusLine = readLine(input) ?: throw ProtocolException("Missing HTTP status line")
         val statusParts = statusLine.split(' ', limit = 3)
         if (statusParts.size < 2 || !statusParts[0].startsWith("HTTP/")) {
@@ -133,6 +211,7 @@ class SocketTlsTransport : DeckhandTransport {
 
         val retryAfterHeader = headers["retry-after"]?.toIntOrNull()?.takeIf { it >= 0 }
         val transferEncoding = headers["transfer-encoding"]?.lowercase(Locale.ROOT).orEmpty()
+        var delimited = true
         val bodyBytes = if (transferEncoding.contains("chunked")) {
             readChunkedBody(input)
         } else {
@@ -147,14 +226,19 @@ class SocketTlsTransport : DeckhandTransport {
                 readExact(input, contentLength, output)
                 output.toByteArray()
             } else {
+                delimited = false
                 readUntilEof(input)
             }
         }
 
-        return TransportResult.HttpResponse(
-            statusCode = statusCode,
-            body = String(bodyBytes, Charsets.UTF_8),
-            retryAfterHeaderSeconds = retryAfterHeader,
+        val closing = headers["connection"]?.lowercase(Locale.ROOT)?.contains("close") == true
+        return Response(
+            TransportResult.HttpResponse(
+                statusCode = statusCode,
+                body = String(bodyBytes, Charsets.UTF_8),
+                retryAfterHeaderSeconds = retryAfterHeader,
+            ),
+            reusable = delimited && !closing && statusLine.startsWith("HTTP/1.1"),
         )
     }
 
@@ -301,5 +385,14 @@ class SocketTlsTransport : DeckhandTransport {
     companion object {
         private const val MAX_LINE_BYTES = 8192
         private const val MAX_RESPONSE_BYTES = 128 * 1024
+        private const val MAX_IDLE_NANOS = 30_000_000_000L
+
+        private fun closeQuietly(socket: SSLSocket) {
+            try {
+                socket.close()
+            } catch (_: IOException) {
+                // Nothing useful can be done about a failed close.
+            }
+        }
     }
 }
