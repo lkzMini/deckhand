@@ -5,7 +5,8 @@ import com.deckhand.app.core.Confirmation
 import com.deckhand.app.core.DeckCommand
 
 /** A screen whose tiles send one fixed command each, some of them after a confirmation. */
-abstract class TileActivity(layoutResource: Int, tab: NavTab) : ScreenActivity(layoutResource, tab) {
+abstract class TileActivity(layoutResource: Int, tab: NavTab, subTitle: Int? = null) :
+    ScreenActivity(layoutResource, tab, subTitle) {
     /** Null when the tile no longer applies or the state on screen is not live. */
     protected abstract fun currentCommand(key: String): DeckCommand?
 

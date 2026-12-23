@@ -37,6 +37,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".PowerActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".UpdatesActivity"
             android:exported="false" />
 

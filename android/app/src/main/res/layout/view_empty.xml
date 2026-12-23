@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/empty_panel"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <ImageView
+            android:id="@+id/empty_icon"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:importantForAccessibility="no" />
+
+        <TextView
+            android:id="@+id/empty_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:textColor="@color/text_primary"
+            android:textSize="@dimen/app_name_size" />
+
+        <TextView
+            android:id="@+id/empty_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center"
+            android:lineSpacingMultiplier="1.15"
+            android:maxWidth="420dp"
+            android:textColor="@color/text_secondary"
+            android:textSize="@dimen/body_size" />
+
+        <Button
+            android:id="@+id/empty_button"
+            style="@style/DeckhandButton.Primary"
+            android:layout_marginTop="16dp"
+            android:minWidth="220dp"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/empty_secondary_button"
+            style="@style/DeckhandButton.Secondary"
+            android:layout_marginTop="8dp"
+            android:minWidth="220dp"
+            android:visibility="gone" />
+    </LinearLayout>
+</ScrollView>

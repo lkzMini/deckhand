@@ -14,6 +14,13 @@ data class ObsScene(val id: String, val name: String)
 
 data class ObsInput(val id: String, val name: String, val muted: Boolean)
 
+/** One of the deck buttons that the PC shows, in its order, with its own name if renamed. */
+data class ObsAction(val id: String, val label: String? = null) {
+    companion object {
+        val ALL = listOf("stream", "record", "pause", "streamMode").map { ObsAction(it) }
+    }
+}
+
 data class ObsStudio(
     val streaming: Boolean,
     val reconnecting: Boolean,
@@ -26,6 +33,7 @@ data class ObsStudio(
     val currentSceneId: String?,
     val scenes: List<ObsScene>,
     val inputs: List<ObsInput>,
+    val actions: List<ObsAction> = ObsAction.ALL,
 ) {
     val onAir: Boolean
         get() = streaming || reconnecting || recording
@@ -86,6 +94,16 @@ object ObsCodec {
                 currentSceneId = root.optionalString("currentSceneId"),
                 scenes = scenes,
                 inputs = inputs,
+                actions = if (!root.has("actions")) {
+                    ObsAction.ALL
+                } else {
+                    root.requiredList("actions") { item ->
+                        ObsAction(
+                            item.requiredNonBlankString("id") ?: return@requiredList null,
+                            item.optionalString("label"),
+                        )
+                    } ?: return null
+                },
             ),
             streamMode,
         )
@@ -155,6 +173,7 @@ object DeckTiles {
     const val KEY_RECORD = "record"
     const val KEY_PAUSE = "pause"
     const val KEY_STREAM_MODE = "streamMode"
+    const val KEY_CLOSE_OBS = "closeObs"
     private const val SCENE_PREFIX = "scene:"
     private const val INPUT_PREFIX = "input:"
 
@@ -171,33 +190,46 @@ object DeckTiles {
             tiles.add(DeckTile(key, icon, title, status, tone, enabled && live && !busy, busy))
         }
 
-        when {
-            studio.reconnecting ->
-                add(KEY_STREAM, TileIcon.STREAM, "Stream", "Reconnecting…", TileTone.WARNING)
-            studio.streaming ->
-                add(KEY_STREAM, TileIcon.STREAM, "Stream", "LIVE ${duration(studio.streamDurationMs)}", TileTone.LIVE)
-            else -> add(KEY_STREAM, TileIcon.STREAM, "Stream", "Off", TileTone.NORMAL)
-        }
-        when {
-            studio.recordPaused ->
-                add(KEY_RECORD, TileIcon.RECORD, "Record", "Paused ${duration(studio.recordDurationMs)}", TileTone.WARNING)
-            studio.recording ->
-                add(KEY_RECORD, TileIcon.RECORD, "Record", "REC ${duration(studio.recordDurationMs)}", TileTone.LIVE)
-            else -> add(KEY_RECORD, TileIcon.RECORD, "Record", "Off", TileTone.NORMAL)
-        }
-        if (studio.recordPaused) {
-            add(KEY_PAUSE, TileIcon.RESUME, "Resume", "Recording paused", TileTone.WARNING)
-        } else {
-            val status = if (studio.recording) "Recording" else "Not recording"
-            add(KEY_PAUSE, TileIcon.PAUSE, "Pause", status, TileTone.NORMAL, enabled = studio.recording)
-        }
-        if (streamMode.configured) {
-            when {
-                streamMode.running ->
-                    add(KEY_STREAM_MODE, TileIcon.STREAM_MODE, "Stream mode", "Preparing…", TileTone.ACTIVE, enabled = false)
-                studio.onAir ->
-                    add(KEY_STREAM_MODE, TileIcon.STREAM_MODE, "Stream mode", "OBS is busy", TileTone.NORMAL, enabled = false)
-                else -> add(KEY_STREAM_MODE, TileIcon.STREAM_MODE, "Stream mode", "Prepare the PC", TileTone.NORMAL)
+        for (action in studio.actions) {
+            when (action.id) {
+                KEY_STREAM -> {
+                    when {
+                        studio.reconnecting ->
+                            add(KEY_STREAM, TileIcon.STREAM, action.label ?: "Stream", "Reconnecting…", TileTone.WARNING)
+                        studio.streaming ->
+                            add(KEY_STREAM, TileIcon.STREAM, action.label ?: "Stream", "LIVE ${duration(studio.streamDurationMs)}", TileTone.LIVE)
+                        else -> add(KEY_STREAM, TileIcon.STREAM, action.label ?: "Stream", "Off", TileTone.NORMAL)
+                    }
+                }
+                KEY_RECORD -> {
+                    when {
+                        studio.recordPaused ->
+                            add(KEY_RECORD, TileIcon.RECORD, action.label ?: "Record", "Paused ${duration(studio.recordDurationMs)}", TileTone.WARNING)
+                        studio.recording ->
+                            add(KEY_RECORD, TileIcon.RECORD, action.label ?: "Record", "REC ${duration(studio.recordDurationMs)}", TileTone.LIVE)
+                        else -> add(KEY_RECORD, TileIcon.RECORD, action.label ?: "Record", "Off", TileTone.NORMAL)
+                    }
+                }
+                KEY_PAUSE -> {
+                    if (studio.recordPaused) {
+                        add(KEY_PAUSE, TileIcon.RESUME, action.label ?: "Resume", "Recording paused", TileTone.WARNING)
+                    } else {
+                        val status = if (studio.recording) "Recording" else "Not recording"
+                        val title = action.label ?: "Pause"
+                        add(KEY_PAUSE, TileIcon.PAUSE, title, status, TileTone.NORMAL, enabled = studio.recording)
+                    }
+                }
+                KEY_STREAM_MODE -> {
+                    if (streamMode.configured) {
+                        when {
+                            streamMode.running ->
+                                add(KEY_STREAM_MODE, TileIcon.STREAM_MODE, action.label ?: "Stream mode", "Preparing…", TileTone.ACTIVE, enabled = false)
+                            studio.onAir ->
+                                add(KEY_STREAM_MODE, TileIcon.STREAM_MODE, action.label ?: "Stream mode", "OBS is busy", TileTone.NORMAL, enabled = false)
+                            else -> add(KEY_STREAM_MODE, TileIcon.STREAM_MODE, action.label ?: "Stream mode", "Prepare the PC", TileTone.NORMAL)
+                        }
+                    }
+                }
             }
         }
         for (input in studio.inputs) {
@@ -219,6 +251,20 @@ object DeckTiles {
             val possible = deck.streamMode.configured && !deck.streamMode.running && deck.studio?.onAir != true
             // It only prepares the PC and never starts the stream, so it needs no confirmation.
             return if (possible) DeckCommand(key, "/api/obs/stream-mode/start", null) else null
+        }
+        if (key == KEY_CLOSE_OBS) {
+            // The PC checks again; this only avoids offering what it would refuse anyway.
+            val studio = deck.studio ?: return null
+            if (studio.onAir || studio.replayBufferActive || studio.virtualCameraActive) return null
+            return DeckCommand(
+                key,
+                "/api/apps/obs/close",
+                Confirmation(
+                    "Close OBS?",
+                    "The PC refuses if OBS is recording or streaming, or if its state cannot be checked.",
+                    "Close OBS",
+                ),
+            )
         }
         return deck.studio?.let { command(it, key) }
     }
@@ -279,9 +325,9 @@ object DeckTiles {
         ObsConnection.CONNECTED -> "Connected to OBS."
         ObsConnection.NOT_RUNNING -> "OBS is not running on the PC."
         ObsConnection.PASSWORD_REQUIRED ->
-            "OBS needs its WebSocket password. On the PC, open the Deckhand tray menu and choose OBS connection."
+            "OBS needs its WebSocket password. On the PC, open Deckhand and go to Settings."
         ObsConnection.AUTHENTICATION_FAILED ->
-            "OBS rejected the saved password. On the PC, open the Deckhand tray menu and choose OBS connection."
+            "OBS rejected the saved password. On the PC, open Deckhand and go to Settings."
         ObsConnection.UNAVAILABLE ->
             "OBS is running but did not answer. In OBS, open Tools > WebSocket Server Settings and enable the server on port 4455."
     }

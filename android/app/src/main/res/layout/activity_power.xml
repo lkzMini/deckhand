@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:paddingLeft="@dimen/screen_padding"
+    android:paddingTop="6dp"
+    android:paddingRight="@dimen/screen_padding"
+    android:paddingBottom="4dp">
+
+    <include layout="@layout/view_header" />
+
+    <include layout="@layout/view_banner" />
+
+    <Button
+        android:id="@+id/cancel_power_button"
+        style="@style/DeckhandButton.Danger"
+        android:layout_width="match_parent"
+        android:layout_marginTop="8dp"
+        android:text="@string/pc_cancel_power"
+        android:visibility="gone" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="16dp"
+                android:text="@string/power_hint"
+                android:textColor="@color/text_secondary"
+                android:textSize="@dimen/caption_size" />
+
+        <TextView
+            android:id="@+id/sleep"
+            style="@style/DeckhandRow"
+            android:layout_marginBottom="14dp"
+            android:drawableStart="@drawable/ic_sleep"
+            android:text="@string/pc_sleep" />
+
+        <TextView
+            android:id="@+id/restart"
+            style="@style/DeckhandRow"
+            android:layout_marginBottom="14dp"
+            android:drawableStart="@drawable/ic_restart"
+            android:text="@string/pc_restart" />
+
+        <TextView
+            android:id="@+id/shut_down"
+            style="@style/DeckhandRow"
+            android:layout_marginBottom="14dp"
+            android:drawableStart="@drawable/ic_power"
+            android:text="@string/pc_shut_down" />
+
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

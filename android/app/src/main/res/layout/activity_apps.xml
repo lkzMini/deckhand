@@ -5,9 +5,9 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:paddingLeft="@dimen/screen_padding"
-    android:paddingTop="12dp"
+    android:paddingTop="6dp"
     android:paddingRight="@dimen/screen_padding"
-    android:paddingBottom="6dp">
+    android:paddingBottom="4dp">
 
     <include layout="@layout/view_header" />
 
@@ -33,32 +33,25 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:horizontalSpacing="@dimen/tile_spacing"
-            android:listSelector="@android:color/transparent"
-            android:numColumns="@integer/card_columns"
+            android:columnWidth="76dp"
+            android:listSelector="@drawable/bg_tile_selector"
+            android:numColumns="auto_fit"
             android:paddingBottom="8dp"
             android:scrollbarStyle="outsideOverlay"
             android:stretchMode="columnWidth"
-            android:verticalSpacing="@dimen/tile_spacing" />
+            android:verticalSpacing="10dp" />
 
-        <TextView
-            android:id="@+id/empty_text"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:gravity="center"
-            android:lineSpacingMultiplier="1.15"
-            android:padding="24dp"
-            android:textColor="@color/text_secondary"
-            android:textSize="@dimen/body_size"
-            android:visibility="gone" />
+        <include layout="@layout/view_empty" />
     </FrameLayout>
 
-    <Button
-        android:id="@+id/refresh_button"
-        style="@style/DeckhandButton.Secondary"
+    <TextView
+        android:id="@+id/apps_hint"
         android:layout_width="match_parent"
-        android:layout_marginTop="6dp"
-        android:text="@string/action_refresh" />
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="@string/apps_hint"
+        android:textColor="@color/text_secondary"
+        android:textSize="@dimen/metric_detail_size" />
 
     <include layout="@layout/view_nav" />
 </LinearLayout>

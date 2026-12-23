@@ -132,6 +132,18 @@ class DeckhandController(
         }
     }
 
+    /** The PNG of an app's icon, or null when the PC has none or cannot be reached. */
+    fun fetchImage(path: String, callback: (ByteArray?) -> Unit) {
+        val current = session ?: return callback(null)
+        val epoch = sessionEpoch
+        executor.execute {
+            val request = TransportRequest("GET", path, null, current.token)
+            val result = executeRequest(current.address, current.pinFingerprint, request, timeoutMs = TIMEOUT_MS)
+            val image = (result as? TransportResult.HttpResponse)?.takeIf { it.statusCode == 200 }?.image
+            mainHandler.post { callback(if (epoch == sessionEpoch) image else null) }
+        }
+    }
+
     /** Called when no screen shows live state, so no idle connection is left open. */
     fun releasePollConnection() {
         pollExecutor.execute { pollTransport.disconnect() }
@@ -385,7 +397,7 @@ class DeckhandController(
                     }
                     is TransportResult.HttpResponse -> {
                         if (result.statusCode == 200) {
-                            val parsed = ApiCodec.parseActionResult(result.body, appId, action)
+                            val parsed = ApiCodec.parseActionResult(result.body, appId, action, app.launchOnly)
                             if (parsed == null) {
                                 statusMessage = ErrorMapper.invalidResponseMessage()
                                 statusIsError = true

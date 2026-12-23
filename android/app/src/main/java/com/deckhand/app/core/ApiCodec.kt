@@ -14,7 +14,20 @@ data class AppItem(
     val running: Boolean,
     val closeBehavior: String,
     val forceCloseAllowed: Boolean,
-)
+    /** "app", "obs" (shown on the OBS tab only) or "action" (opens something; nothing to close). */
+    val kind: String = KIND_APP,
+    /** Changes when the icon does; null when the PC has none. */
+    val iconVersion: String? = null,
+) {
+    val launchOnly: Boolean
+        get() = kind == KIND_ACTION
+
+    companion object {
+        const val KIND_APP = "app"
+        const val KIND_OBS = "obs"
+        const val KIND_ACTION = "action"
+    }
+}
 
 data class PairResult(
     val token: String,
@@ -68,12 +81,18 @@ object ApiCodec {
             val closeBehavior = item.requiredNonBlankString("closeBehavior") ?: return null
             val forceCloseAllowed = item.requiredBoolean("forceCloseAllowed") ?: return null
             if (!seen.add(id)) return null
-            result.add(AppItem(id, name, running, closeBehavior, forceCloseAllowed))
+            val kind = item.optionalString("kind") ?: AppItem.KIND_APP
+            result.add(AppItem(id, name, running, closeBehavior, forceCloseAllowed, kind, item.optionalString("iconVersion")))
         }
         return result
     }
 
-    fun parseActionResult(body: String, expectedId: String, action: AppAction): ActionResult? {
+    fun parseActionResult(
+        body: String,
+        expectedId: String,
+        action: AppAction,
+        launchOnly: Boolean = false,
+    ): ActionResult? {
         val root = Json.parseObjectOrNull(body) ?: return null
         val id = root.requiredNonBlankString("id") ?: return null
         if (id != expectedId) return null
@@ -86,7 +105,8 @@ object ApiCodec {
         }
         if (outcome !in allowed) return null
         val expectedRunning = when (action) {
-            AppAction.LAUNCH -> true
+            // Actions open something and are never tracked as running.
+            AppAction.LAUNCH -> !launchOnly
             AppAction.CLOSE -> outcome == "runningInTray" || outcome == "stillRunning"
             AppAction.FORCE_CLOSE -> false
         }

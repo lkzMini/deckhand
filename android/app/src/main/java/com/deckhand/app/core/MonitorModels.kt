@@ -163,6 +163,16 @@ object MonitorCards {
             }
             cards.add(MonitorCard("temperature:$index", reading.name, degrees(reading.celsius), detail, null, reading.level))
         }
+        cards.add(
+            MonitorCard(
+                "network",
+                "Network",
+                "↓ ${bytes(state.receivedBytesPerSecond)}/s",
+                "↑ ${bytes(state.sentBytesPerSecond)}/s",
+                null,
+                AlertLevel.NORMAL,
+            ),
+        )
         for (disk in state.disks) {
             cards.add(
                 MonitorCard(
@@ -175,16 +185,6 @@ object MonitorCards {
                 ),
             )
         }
-        cards.add(
-            MonitorCard(
-                "network",
-                "Network",
-                "↓ ${bytes(state.receivedBytesPerSecond)}/s",
-                "↑ ${bytes(state.sentBytesPerSecond)}/s",
-                null,
-                AlertLevel.NORMAL,
-            ),
-        )
         cards.add(hardwareErrorCard(state.hardwareErrors))
         return cards
     }

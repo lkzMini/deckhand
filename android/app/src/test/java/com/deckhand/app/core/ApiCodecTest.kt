@@ -113,4 +113,18 @@ class ApiCodecTest {
         assertEquals("/api/apps/a%2Fb%20c/force-close", ApiCodec.actionPath("a/b c", AppAction.FORCE_CLOSE))
         assertTrue(ApiCodec.pathSegment("safe-id_1.0~").matches(Regex("[A-Za-z0-9._~-]+")))
     }
+
+    @Test
+    fun appsCarryKindAndIconAndActionsNeverRun() {
+        val app = ApiCodec.parseApps(
+            """{"apps":[{"id":"videos","name":"Videos","running":false,"closeBehavior":"gracefulExit",
+                "forceCloseAllowed":false,"kind":"action","iconVersion":"abc"}]}""",
+        )!!.single()
+        assertTrue(app.launchOnly)
+        assertEquals("abc", app.iconVersion)
+
+        val launched = """{"id":"videos","running":false,"outcome":"started"}"""
+        assertNotNull(ApiCodec.parseActionResult(launched, "videos", AppAction.LAUNCH, launchOnly = true))
+        assertNull(ApiCodec.parseActionResult(launched, "videos", AppAction.LAUNCH))
+    }
 }

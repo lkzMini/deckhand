@@ -3,20 +3,15 @@ package com.deckhand.app
 import android.app.AlertDialog
 import android.os.Bundle
 import android.view.View
-import android.widget.Button
 import android.widget.GridView
-import android.widget.TextView
 import com.deckhand.app.core.MonitorCards
 import java.util.Locale
 import java.util.TimeZone
 
 /** PC health. Read-only, and polled only while this screen is visible. */
-class MonitorActivity : ScreenActivity(R.layout.activity_deck, NavTab.MONITOR) {
+class MonitorActivity : ScreenActivity(R.layout.activity_monitor, NavTab.MONITOR) {
     private lateinit var adapter: MonitorAdapter
     private lateinit var grid: GridView
-    private lateinit var emptyPanel: View
-    private lateinit var emptyText: TextView
-    private lateinit var emptyButton: Button
     private var detailsDialog: AlertDialog? = null
 
     private val monitor get() = deckhand.monitor
@@ -24,11 +19,6 @@ class MonitorActivity : ScreenActivity(R.layout.activity_deck, NavTab.MONITOR) {
 
     override fun onScreenCreated(savedInstanceState: Bundle?) {
         grid = findViewById(R.id.tile_grid)
-        emptyPanel = findViewById(R.id.empty_panel)
-        emptyText = findViewById(R.id.empty_text)
-        emptyButton = findViewById(R.id.empty_button)
-        emptyButton.setText(R.string.action_retry)
-        emptyButton.setOnClickListener { monitor.refresh() }
         adapter = MonitorAdapter(this)
         grid.adapter = adapter
         grid.setOnItemClickListener { _, _, position, _ ->
@@ -48,13 +38,23 @@ class MonitorActivity : ScreenActivity(R.layout.activity_deck, NavTab.MONITOR) {
         val state = monitor.value
         val failure = monitor.failure
         grid.visibility = if (state == null) View.GONE else View.VISIBLE
-        emptyPanel.visibility = if (state == null) View.VISIBLE else View.GONE
+        when {
+            failure != null -> showChip(R.string.chip_offline, R.color.danger)
+            state != null -> showChip(R.string.chip_connected)
+            else -> showChip(null)
+        }
         if (state == null) {
-            emptyText.text = failure?.message ?: getString(R.string.monitor_loading)
-            emptyButton.visibility = if (failure == null) View.GONE else View.VISIBLE
+            showEmpty(
+                if (failure == null) R.drawable.ic_monitor else R.drawable.ic_warning,
+                failure?.let { getString(R.string.offline_title) },
+                failure?.message ?: getString(R.string.monitor_loading),
+                failure?.let { R.string.action_retry to { monitor.refresh() } },
+                failure?.let { R.string.action_connection_settings to { openConnection() } },
+            )
             showBanner(null, isError = false)
             return
         }
+        hideEmpty()
 
         adapter.submit(MonitorCards.build(state), monitor.stale)
         val alert = MonitorCards.alert(state)

@@ -1,19 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <dimen name="screen_padding">16dp</dimen>
-    <dimen name="card_padding">14dp</dimen>
     <dimen name="title_size">22sp</dimen>
     <dimen name="body_size">15sp</dimen>
     <dimen name="caption_size">13sp</dimen>
     <dimen name="app_name_size">18sp</dimen>
-    <dimen name="app_status_size">14sp</dimen>
     <dimen name="button_text_size">14sp</dimen>
     <dimen name="tile_column_width">140dp</dimen>
     <dimen name="tile_height">104dp</dimen>
     <dimen name="tile_padding">12dp</dimen>
     <dimen name="tile_spacing">8dp</dimen>
     <dimen name="tile_icon_size">22dp</dimen>
-    <dimen name="tile_title_size">16sp</dimen>
     <dimen name="metric_value_size">22sp</dimen>
     <dimen name="metric_detail_size">12sp</dimen>
     <dimen name="form_padding">16dp</dimen>

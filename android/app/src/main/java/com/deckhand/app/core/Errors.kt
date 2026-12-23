@@ -28,6 +28,8 @@ sealed class TransportResult {
         val statusCode: Int,
         val body: String,
         val retryAfterHeaderSeconds: Int? = null,
+        /** The raw body of an image response; [body] is then empty. */
+        val image: ByteArray? = null,
     ) : TransportResult()
 
     data class Failure(val kind: NetworkFailureKind) : TransportResult()
@@ -69,15 +71,15 @@ object ErrorMapper {
             "OBS is running but the PC cannot check whether it is recording or streaming, so nothing was done.",
         "obs_not_running" to "OBS is not running.",
         "obs_password_required" to
-            "OBS needs its WebSocket password. Enter it on the PC: Deckhand tray, OBS connection.",
+            "OBS needs its WebSocket password. Enter it on the PC: Deckhand, Settings.",
         "obs_authentication_failed" to
-            "OBS rejected the saved password. Update it on the PC: Deckhand tray, OBS connection.",
+            "OBS rejected the saved password. Update it on the PC: Deckhand, Settings.",
         "obs_unavailable" to "OBS did not answer. Check that its WebSocket server is enabled.",
         "obs_scene_not_found" to "That scene is no longer in OBS.",
         "obs_input_not_found" to "That audio input is no longer in OBS.",
         "obs_not_recording" to "OBS is not recording.",
         "obs_request_failed" to "OBS refused the request. Check OBS on the PC.",
-        "stream_mode_not_configured" to "Set up stream mode on the PC first: Deckhand tray, Stream mode.",
+        "stream_mode_not_configured" to "Set up stream mode on the PC first: Deckhand, OBS deck.",
         "stream_mode_no_obs" to "OBS is not in the PC's allowlist, so stream mode cannot start it.",
         "launch_failed" to "The PC could not launch that app.",
         "power_action_pending" to "Another power action is already pending.",
@@ -141,7 +143,7 @@ object ErrorMapper {
             statusCode == 400 && code == "invalid_device_name" ->
                 "Device name must be 1 to 64 characters with no control characters."
             statusCode == 401 && (context == ErrorContext.PAIR || code == "invalid_code") ->
-                "The pairing code is wrong, expired, or no longer valid. In the PC tray, create a new code and try again."
+                "The pairing code is wrong, expired, or no longer valid. In Deckhand on the PC, create a new code and try again."
             statusCode == 401 ->
                 "This device's token is missing, invalid, or revoked. Pair again."
             statusCode == 403 && code == "force_close_not_allowed" ->
@@ -166,7 +168,7 @@ object ErrorMapper {
             statusCode == 500 && code == "force_close_failed" ->
                 "The PC could not force close that app."
             statusCode in 500..599 ->
-                "The PC agent could not complete the request. Check the PC's tray app and try again."
+                "The PC agent could not complete the request. Check Deckhand on the PC and try again."
             else ->
                 "The PC returned an unexpected response (HTTP $statusCode). Make sure the address and port belong to the Deckhand agent."
         }

@@ -232,11 +232,13 @@ class SocketTlsTransport(private val keepAlive: Boolean = false) : DeckhandTrans
         }
 
         val closing = headers["connection"]?.lowercase(Locale.ROOT)?.contains("close") == true
+        val isImage = headers["content-type"]?.startsWith("image/", ignoreCase = true) == true
         return Response(
             TransportResult.HttpResponse(
                 statusCode = statusCode,
-                body = String(bodyBytes, Charsets.UTF_8),
+                body = if (isImage) "" else String(bodyBytes, Charsets.UTF_8),
                 retryAfterHeaderSeconds = retryAfterHeader,
+                image = if (isImage) bodyBytes else null,
             ),
             reusable = delimited && !closing && statusLine.startsWith("HTTP/1.1"),
         )

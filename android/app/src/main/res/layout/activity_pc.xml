@@ -5,9 +5,9 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:paddingLeft="@dimen/screen_padding"
-    android:paddingTop="12dp"
+    android:paddingTop="6dp"
     android:paddingRight="@dimen/screen_padding"
-    android:paddingBottom="6dp">
+    android:paddingBottom="4dp">
 
     <include layout="@layout/view_header" />
 
@@ -21,43 +21,165 @@
         android:text="@string/pc_cancel_power"
         android:visibility="gone" />
 
-    <LinearLayout
-        android:id="@+id/volume_panel"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:background="@drawable/bg_card"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="@dimen/tile_padding"
-        android:paddingEnd="4dp"
-        android:visibility="gone">
-
-        <TextView
-            android:id="@+id/volume_text"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:labelFor="@+id/volume_bar"
-            android:minWidth="100dp"
-            android:text="@string/pc_volume_label"
-            android:textColor="@color/text_primary"
-            android:textSize="@dimen/body_size" />
-
-        <SeekBar
-            android:id="@+id/volume_bar"
-            android:layout_width="0dp"
-            android:layout_height="56dp"
-            android:layout_weight="1"
-            android:max="100" />
-    </LinearLayout>
-
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="10dp"
         android:layout_weight="1">
 
-        <include layout="@layout/view_tiles" />
+        <ScrollView
+            android:id="@+id/pc_content"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/DeckhandSection"
+                    android:text="@string/pc_section_audio" />
+
+                <LinearLayout
+                    android:id="@+id/volume_panel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:background="@drawable/bg_card"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="4dp">
+
+                    <TextView
+                        android:id="@+id/volume_text"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:labelFor="@+id/volume_bar"
+                        android:minWidth="96dp"
+                        android:text="@string/pc_volume_label"
+                        android:textColor="@color/text_primary"
+                        android:textSize="@dimen/body_size" />
+
+                    <SeekBar
+                        android:id="@+id/volume_bar"
+                        android:layout_width="0dp"
+                        android:layout_height="52dp"
+                        android:layout_weight="1"
+                        android:max="100" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/mute_sound"
+            style="@style/DeckhandRow"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="8dp"
+            android:drawableStart="@drawable/ic_volume"
+            android:text="@string/pc_mute_sound" />
+
+        <TextView
+            android:id="@+id/mute_mic"
+            style="@style/DeckhandRow"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:drawableStart="@drawable/ic_mic"
+            android:text="@string/pc_mute_mic" />
+
+                </LinearLayout>
+
+                <TextView
+                    style="@style/DeckhandSection"
+                    android:text="@string/pc_section_media" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/media_previous"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_row"
+                android:contentDescription="@string/pc_previous"
+                android:src="@drawable/ic_previous" />
+
+            <ImageButton
+                android:id="@+id/media_play"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_row"
+                android:contentDescription="@string/pc_play_pause"
+                android:src="@drawable/ic_play_pause" />
+
+            <ImageButton
+                android:id="@+id/media_next"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_row"
+                android:contentDescription="@string/pc_next"
+                android:src="@drawable/ic_next" />
+
+            <ImageButton
+                android:id="@+id/media_stop"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_row"
+                android:contentDescription="@string/pc_stop"
+                android:src="@drawable/ic_stop" />
+
+                </LinearLayout>
+
+                <TextView
+                    style="@style/DeckhandSection"
+                    android:layout_marginTop="18dp"
+                    android:text="@string/pc_section_computer" />
+
+        <TextView
+            android:id="@+id/lock"
+            style="@style/DeckhandRow"
+            android:drawableStart="@drawable/ic_lock"
+            android:text="@string/pc_lock" />
+
+        <TextView
+            android:id="@+id/updates"
+            style="@style/DeckhandRow"
+            android:drawableEnd="@drawable/ic_chevron"
+            android:drawableStart="@drawable/ic_updates"
+            android:text="@string/updates_title" />
+
+        <TextView
+            android:id="@+id/send"
+            style="@style/DeckhandRow"
+            android:drawableEnd="@drawable/ic_chevron"
+            android:drawableStart="@drawable/ic_send"
+            android:text="@string/share_title" />
+
+        <TextView
+            android:id="@+id/power"
+            style="@style/DeckhandRow"
+            android:drawableEnd="@drawable/ic_chevron"
+            android:drawableStart="@drawable/ic_power"
+            android:text="@string/pc_power" />
+
+            </LinearLayout>
+        </ScrollView>
+
+        <include layout="@layout/view_empty" />
     </FrameLayout>
 
     <include layout="@layout/view_nav" />

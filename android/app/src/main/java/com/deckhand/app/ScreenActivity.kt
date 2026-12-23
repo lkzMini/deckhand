@@ -5,7 +5,7 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
-import android.widget.Button
+import android.widget.ImageView
 import android.widget.TextView
 import com.deckhand.app.core.AlertLevel
 import com.deckhand.app.core.Confirmation
@@ -62,10 +62,13 @@ abstract class ScreenActivity(
         setContentView(layoutResource)
         UiUtils.applyEdgeToEdge(this, findViewById(R.id.root))
         findViewById<TextView>(R.id.screen_title).setText(subTitle ?: tab.titleResource)
-        val headerButton = findViewById<Button>(R.id.connection_button)
-        if (subTitle != null) headerButton.setText(R.string.action_back)
-        headerButton.setOnClickListener {
-            if (subTitle != null) finish() else startActivity(Intent(this, AddressActivity::class.java))
+        val settings = findViewById<View>(R.id.settings_button)
+        settings.setOnClickListener { openConnection() }
+        if (subTitle != null) {
+            settings.visibility = View.GONE
+            val back = findViewById<View>(R.id.back_button)
+            back.visibility = View.VISIBLE
+            back.setOnClickListener { finish() }
         }
         statusText = findViewById(R.id.status_text)
         if (subTitle == null) setUpNavigation()
@@ -92,7 +95,6 @@ abstract class ScreenActivity(
             recreate()
             return
         }
-        findViewById<TextView>(R.id.address_text).text = session.address.baseUrl
         updateMonitorAlert()
         onScreenStarted()
     }
@@ -116,6 +118,47 @@ abstract class ScreenActivity(
         val button = findViewById<TextView>(R.id.nav_monitor)
         button.isActivated = alerting
         button.setText(if (alerting) R.string.nav_monitor_alert else R.string.nav_monitor)
+    }
+
+    protected fun openConnection() = startActivity(Intent(this, AddressActivity::class.java))
+
+    /** The state of the connection next to the title; hidden when [text] is null. */
+    protected fun showChip(text: Int?, color: Int = R.color.ok) {
+        val chip = findViewById<TextView>(R.id.connection_chip)
+        chip.visibility = if (text == null) View.GONE else View.VISIBLE
+        if (text == null) return
+        chip.setText(text)
+        chip.setTextColor(getColor(color))
+    }
+
+    /** The shared empty, loading and error panel. Null actions hide their button. */
+    protected fun showEmpty(
+        icon: Int,
+        title: String?,
+        message: String,
+        primary: Pair<Int, () -> Unit>? = null,
+        secondary: Pair<Int, () -> Unit>? = null,
+    ) {
+        findViewById<View>(R.id.empty_panel).visibility = View.VISIBLE
+        findViewById<ImageView>(R.id.empty_icon).setImageResource(icon)
+        val heading = findViewById<TextView>(R.id.empty_title)
+        heading.visibility = if (title == null) View.GONE else View.VISIBLE
+        heading.text = title
+        findViewById<TextView>(R.id.empty_text).text = message
+        bindEmptyButton(R.id.empty_button, primary)
+        bindEmptyButton(R.id.empty_secondary_button, secondary)
+    }
+
+    protected fun hideEmpty() {
+        findViewById<View>(R.id.empty_panel).visibility = View.GONE
+    }
+
+    private fun bindEmptyButton(id: Int, action: Pair<Int, () -> Unit>?) {
+        val button = findViewById<TextView>(id)
+        button.visibility = if (action == null) View.GONE else View.VISIBLE
+        if (action == null) return
+        button.setText(action.first)
+        button.setOnClickListener { action.second() }
     }
 
     protected fun showBanner(message: String?, isError: Boolean) {

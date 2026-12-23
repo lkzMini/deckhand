@@ -84,7 +84,7 @@ class PairingCoordinator(private val sessionStore: SessionStore) {
             return "A pairing step is already in progress."
         }
         val code = PairingInput.normalizeCode(rawCode)
-            ?: return "Enter the 8-character one-time code from the PC tray (for example ABCD-EFGH)."
+            ?: return "Enter the 8-character one-time code shown on the PC (for example ABCD-EFGH)."
         val deviceName = PairingInput.normalizeDeviceName(rawDeviceName)
             ?: return "Device name must be 1 to 64 characters with no control characters."
         pending = PendingInput(address, code, deviceName)

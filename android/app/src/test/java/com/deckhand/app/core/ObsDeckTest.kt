@@ -145,4 +145,29 @@ class ObsDeckTest {
         assertEquals("Scene \"A\": That scene is no longer in OBS.", DeckTiles.streamModeNotice(failed))
         assertNull(DeckTiles.streamModeNotice(streamMode))
     }
+
+    @Test
+    fun thePcChoosesWhichDeckButtonsExistAndTheirNames() {
+        val body = connectedBody.replace(
+            "\"currentSceneId\"",
+            "\"actions\":[{\"id\":\"record\",\"label\":\"Tape\"},{\"id\":\"stream\"}],\"currentSceneId\"",
+        )
+        val tiles = DeckTiles.build(ObsCodec.parse(body)!!.studio!!, streamMode, emptySet(), live = true)
+
+        assertEquals(listOf("record", "stream"), tiles.map { it.key }.filter { ':' !in it })
+        assertEquals("Tape", tiles.first().title)
+    }
+
+    @Test
+    fun closingObsAsksFirstAndIsNotOfferedWhileSomethingRuns() {
+        assertNull(DeckTiles.command(ObsCodec.parse(connectedBody)!!, DeckTiles.KEY_CLOSE_OBS))
+        val idle = connectedBody
+            .replace("\"active\":true", "\"active\":false")
+            .replace("\"virtualCameraActive\":true", "\"virtualCameraActive\":false")
+
+        val command = DeckTiles.command(ObsCodec.parse(idle)!!, DeckTiles.KEY_CLOSE_OBS)!!
+
+        assertEquals("/api/apps/obs/close", command.path)
+        assertNotNull(command.confirmation)
+    }
 }

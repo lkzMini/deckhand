@@ -5,20 +5,16 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
-import android.widget.Button
+import android.widget.ImageView
 import android.widget.TextView
-import com.deckhand.app.core.AppAction
-import com.deckhand.app.core.AppActionPolicy
 import com.deckhand.app.core.AppItem
+import com.deckhand.app.platform.IconCache
 
+/** The icon grid. An app without an icon shows its first letter. */
 class AppsAdapter(
-    context: Context,
-    private val listener: Listener,
+    private val context: Context,
+    private val icons: IconCache,
 ) : BaseAdapter() {
-    interface Listener {
-        fun onActionRequested(app: AppItem, action: AppAction)
-    }
-
     private val inflater = LayoutInflater.from(context)
     private var items: List<AppItem> = emptyList()
     private var busyIds: Set<String> = emptySet()
@@ -35,41 +31,33 @@ class AppsAdapter(
 
     override fun getItemId(position: Int): Long = position.toLong()
 
-    override fun hasStableIds(): Boolean = false
-
     override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
         val view = convertView ?: inflater.inflate(R.layout.item_app, parent, false)
         val holder = (view.tag as? ViewHolder) ?: ViewHolder(view).also { view.tag = it }
         val app = items[position]
-        val busy = app.id in busyIds
+        val icon = icons.get(app) { notifyDataSetChanged() }
 
         holder.name.text = app.name
-        val statusResource = when {
-            busy && app.running -> R.string.app_status_running_busy
-            busy -> R.string.app_status_stopped_busy
-            app.running -> R.string.app_status_running
-            else -> R.string.app_status_stopped
+        holder.letter.text = if (icon == null) app.name.take(1).uppercase() else null
+        holder.icon.setImageBitmap(icon)
+        holder.dot.visibility = if (app.running) View.VISIBLE else View.GONE
+        view.alpha = if (app.id in busyIds) BUSY_ALPHA else 1f
+        view.contentDescription = when {
+            app.id in busyIds -> context.getString(R.string.app_working, app.name)
+            app.running -> context.getString(R.string.app_running_description, app.name)
+            else -> app.name
         }
-        holder.status.setText(statusResource)
-
-        holder.launch.isEnabled = !busy
-        holder.close.isEnabled = !busy && AppActionPolicy.canInvoke(app, AppAction.CLOSE)
-
-        val offerForceClose = AppActionPolicy.canOfferForceClose(app)
-        holder.forceClose.visibility = if (offerForceClose) View.VISIBLE else View.GONE
-        holder.forceClose.isEnabled = !busy && AppActionPolicy.canInvoke(app, AppAction.FORCE_CLOSE)
-
-        holder.launch.setOnClickListener { listener.onActionRequested(app, AppAction.LAUNCH) }
-        holder.close.setOnClickListener { listener.onActionRequested(app, AppAction.CLOSE) }
-        holder.forceClose.setOnClickListener { listener.onActionRequested(app, AppAction.FORCE_CLOSE) }
         return view
     }
 
     private class ViewHolder(view: View) {
         val name: TextView = view.findViewById(R.id.app_name)
-        val status: TextView = view.findViewById(R.id.app_status)
-        val launch: Button = view.findViewById(R.id.launch_button)
-        val close: Button = view.findViewById(R.id.close_button)
-        val forceClose: Button = view.findViewById(R.id.force_close_button)
+        val letter: TextView = view.findViewById(R.id.app_letter)
+        val icon: ImageView = view.findViewById(R.id.app_icon)
+        val dot: View = view.findViewById(R.id.app_dot)
+    }
+
+    companion object {
+        private const val BUSY_ALPHA = 0.5f
     }
 }

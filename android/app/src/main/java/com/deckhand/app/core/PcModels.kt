@@ -56,8 +56,8 @@ object PcTiles {
     const val KEY_UPDATES = "updates"
     const val KEY_CANCEL_POWER = "power:cancel"
     const val CANCEL_POWER_PATH = "/api/power/cancel"
-    private const val KEY_OUTPUT = "output"
-    private const val KEY_MICROPHONE = "microphone"
+    const val KEY_OUTPUT = "output"
+    const val KEY_MICROPHONE = "microphone"
 
     private class MediaTile(val key: String, val icon: TileIcon, val title: String, val path: String)
 
@@ -153,13 +153,13 @@ object PcTiles {
         )
         PowerAction.RESTART -> Confirmation(
             "Restart the PC?",
-            "It restarts after 30 seconds. Until then you can cancel here or in the PC's tray. " +
+            "It restarts after 30 seconds. Until then you can cancel here or from the PC tray. " +
                 "Apps with unsaved work may hold it.",
             "Restart",
         )
         PowerAction.SHUT_DOWN -> Confirmation(
             "Shut down the PC?",
-            "It shuts down after 30 seconds. Until then you can cancel here or in the PC's tray. " +
+            "It shuts down after 30 seconds. Until then you can cancel here or from the PC tray. " +
                 "Apps with unsaved work may hold it.",
             "Shut down",
         )

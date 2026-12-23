@@ -137,9 +137,9 @@ Milestones are done; the current work turns Deckhand into a finished product. Se
 
 ### Main screen, actions and lifecycle
 
-- The Apps screen shows the app list with running state in a `GridView` (one column, two on `sw600dp`), **Refresh** and launch/close actions. Address editing and re-pairing live on the Connection screen (`AddressActivity`), reachable from every header. **Never offer force close unless server-provided `forceCloseAllowed` is true** (never for OBS). Confirm before closing OBS / any `gracefulOnly` app and before every force close. Validate action responses against action-specific outcomes and running state.
+- The Apps screen shows an icon grid; tap launches, hold opens a sheet with close actions. Address editing and re-pairing live on the Connection screen (`AddressActivity`), reachable from every header. **Never offer force close unless server-provided `forceCloseAllowed` is true** (never for OBS). Confirm before closing OBS / any `gracefulOnly` app and before every force close. Validate action responses against action-specific outcomes and running state.
 - Operations are single-flight: `PairingCoordinator` keeps pairing state and code in an application-scoped controller; `ActionGate` prevents duplicate per-app actions; pairing/load/action callbacks carry operation IDs/epochs to ignore stale results. Rotation/recreation re-renders from controller state: pairing observation/confirmation/pairing is not restarted or duplicated, in-flight actions continue, and pending main-screen confirmation dialogs are saved/restored via instance state (without clearing pending on rotation).
-- **No background polling:** apps load once when the Apps screen becomes visible for a new session/address (`NOT_LOADED`), on explicit Refresh, or after address/session change. Failed loads stay `FAILED` until manual refresh so rotation does not auto-retry. Callbacks only update controller state. The only timers are in `LiveFeature`, which polls strictly between `onStart` and `onStop` of the screen that shows it.
+- **No background polling:** apps load when the Apps screen is opened or returned to (not on rotation), on explicit Refresh, or after address/session change. Failed loads stay `FAILED` until manual refresh so rotation does not auto-retry. Callbacks only update controller state. The only timers are in `LiveFeature`, which polls strictly between `onStart` and `onStop` of the screen that shows it.
 - Clear user-facing errors for unknown host, connection refused, timeout, no route, TLS/pin mismatch, revoked/invalid token, wrong/expired code, 403 OBS force close forbidden, 404 unknown app, 429 with wait seconds and sanitized 500s; never expose internal server messages/paths.
 
 ### Device testing safety
@@ -162,7 +162,8 @@ Milestones are done; the current work turns Deckhand into a finished product. Se
 
 ### Android
 
-- `MainActivity` (deck) is the root screen; other tabs sit directly on top of it (`ScreenActivity`, `NavTab`). `ScreenActivity` owns the header, banner, navigation bar and the single confirmation dialog, stored by key across rotation and re-evaluated on every render.
+- Tabs are OBS, Apps, PC, Monitor; OBS lives only on the OBS tab (Apps filters `kind == "obs"`), sleep/restart/shutdown only on `PowerActivity`. Icons are cached by id and `iconVersion`; images arrive in `TransportResult.HttpResponse.image`.
+- `MainActivity` (the OBS tab) is the root screen; other tabs sit directly on top of it (`ScreenActivity`, `NavTab`). `ScreenActivity` owns the header, banner, navigation bar and the single confirmation dialog, stored by key across rotation and re-evaluated on every render.
 - A confirmation key contains the exact action, so a pending "stop stream" can never become "start stream".
 - `LiveState` (pure, tested) drops poll results that overlap a command and marks the last value stale after a failure; stale tiles are disabled. `PollPolicy` backs off up to 15 seconds and stops on 401, 404 and pin mismatch.
 - Polling and commands use separate threads and transports (`RequestLane`). Only the poll transport keeps its connection alive; it is released when the screen stops.

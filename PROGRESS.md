@@ -27,7 +27,7 @@ four-tab Android app). Talk to the user in Spanish; no subagents; keep output sh
 1. [x] Audio fix and data model
 2. [x] Design proposal in `design/` (`python design/mockups.py`). Approved by the user.
 3. [x] PC app
-4. [ ] Android app
+4. [x] Android app (tests, lint, debug APK; not yet installed on a device)
 5. [ ] Polish
 
 ## Notes
@@ -38,5 +38,6 @@ four-tab Android app). Talk to the user in Spanish; no subagents; keep output sh
 - User's `apps.json`: Claude, WhatsApp, Discord removed (backup `apps.json.before-cleanup.bak`).
 - Phase 3: WinUI app in `src/Deckhand.App`, control pipe, icon endpoint `GET /api/apps/{id}/icon`
   (`iconVersion` in the list). The user allows closing and reopening the Deckhand agent/window as needed.
-- Phase 4 must reload apps/deck each time a screen starts.
+- Phase 5 to do: move the English texts in `android/.../core/*.kt` to a resource file; visual check on a
+  device (ask before installing the APK).
 - Known limit: a webcam source without a microphone may still be listed (hide it in the deck editor).

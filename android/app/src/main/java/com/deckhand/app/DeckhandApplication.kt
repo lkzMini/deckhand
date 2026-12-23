@@ -12,13 +12,18 @@ import com.deckhand.app.core.WingetCodec
 import com.deckhand.app.core.WingetPhase
 import com.deckhand.app.core.WingetState
 import com.deckhand.app.platform.DeckhandController
+import com.deckhand.app.platform.IconCache
 import com.deckhand.app.platform.KeystoreTokenCipher
 import com.deckhand.app.platform.LiveFeature
 import com.deckhand.app.platform.SharedPreferencesStore
 import com.deckhand.app.platform.SocketTlsTransport
+import java.io.File
 
 class DeckhandApplication : Application() {
     lateinit var controller: DeckhandController
+        private set
+
+    lateinit var icons: IconCache
         private set
 
     lateinit var obs: LiveFeature<ObsDeck>
@@ -44,6 +49,7 @@ class DeckhandApplication : Application() {
             transport = SocketTlsTransport(),
             pollTransport = SocketTlsTransport(keepAlive = true),
         )
+        icons = IconCache(controller, File(cacheDir, "icons"))
         obs = LiveFeature(controller, "/api/obs", { deck -> if (deck?.studio == null && deck?.streamMode?.running != true) 3000L else 1000L }, ObsCodec::parse)
         pc = LiveFeature(
             controller,

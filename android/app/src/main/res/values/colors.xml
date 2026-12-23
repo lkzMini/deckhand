@@ -1,22 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="background">#0E141B</color>
-    <color name="surface">#18212C</color>
-    <color name="surface_variant">#22303F</color>
-    <color name="stroke">#33465A</color>
-    <color name="accent">#2F6FA3</color>
-    <color name="accent_stroke">#4C8FC7</color>
-    <color name="danger">#A93B3B</color>
-    <color name="danger_stroke">#D46A6A</color>
-    <color name="warning">#8A5A12</color>
-    <color name="warning_stroke">#E0A43C</color>
-    <color name="button_disabled_bg">#26313D</color>
-    <color name="text_primary">#EDF3F8</color>
-    <color name="text_secondary">#AEBDCC</color>
-    <color name="text_disabled">#6F7F8F</color>
+    <color name="background">#0F1115</color>
+    <color name="surface">#181B21</color>
+    <color name="surface_variant">#222732</color>
+    <color name="stroke">#2D333F</color>
+    <color name="accent">#5B8CFF</color>
+    <color name="accent_stroke">#5B8CFF</color>
+    <color name="danger">#F0566A</color>
+    <color name="danger_stroke">#F0566A</color>
+    <color name="warning">#5A4417</color>
+    <color name="warning_stroke">#F5B942</color>
+    <color name="button_disabled_bg">#222732</color>
+    <color name="text_primary">#ECEEF3</color>
+    <color name="text_secondary">#98A1B2</color>
+    <color name="text_disabled">#646C7C</color>
     <color name="text_on_accent">#FFFFFF</color>
-    <color name="error">#FF9E9E</color>
-    <color name="error_bg">#3A1F22</color>
-    <color name="notice_bg">#1B2B3B</color>
+    <color name="error">#FF9AA6</color>
+    <color name="error_bg">#3A1D24</color>
+    <color name="notice_bg">#1B2540</color>
     <color name="ripple">#40FFFFFF</color>
+    <color name="ok">#3ECF8E</color>
+    <color name="selected_bg">#1B2540</color>
 </resources>
