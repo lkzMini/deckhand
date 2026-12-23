@@ -11,3 +11,18 @@ public sealed record StatusResponse(string Status, AgentInfo Agent, DateTimeOffs
 public sealed record AgentInfo(string Name, string Version);
 
 public sealed record DeviceSummary(string Id, string Name);
+
+public sealed record AppsResponse(IReadOnlyList<AppSummaryResponse> Apps);
+
+public sealed record AppSummaryResponse(
+    string Id,
+    string Name,
+    bool Running,
+    string CloseBehavior,
+    bool ForceCloseAllowed);
+
+public sealed record AppLaunchResponse(string Id, bool Running, string Outcome);
+
+public sealed record AppCloseResponse(string Id, bool Running, string Outcome);
+
+public sealed record AppForceCloseResponse(string Id, bool Running, string Outcome);

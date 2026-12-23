@@ -1,4 +1,5 @@
 using System.Security.Cryptography.X509Certificates;
+using Deckhand.Core.Apps;
 using Deckhand.Core.Devices;
 using Deckhand.Core.Pairing;
 
@@ -18,6 +19,8 @@ public sealed class DeckhandServerOptions
     public required PairingService Pairing { get; init; }
 
     public required PairingRateLimiter RateLimiter { get; init; }
+
+    public required AppManager Apps { get; init; }
 
     public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
 

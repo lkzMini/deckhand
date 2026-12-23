@@ -19,6 +19,8 @@ public sealed class AgentPaths
 
     public string DevicesFile => Path.Combine(RootDirectory, "devices.json");
 
+    public string AppsFile => Path.Combine(RootDirectory, "apps.json");
+
     public static AgentPaths ForCurrentUser()
     {
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);

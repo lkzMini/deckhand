@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Deckhand.Core.Apps;
 using Deckhand.Core.Pairing;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
@@ -33,6 +34,7 @@ public sealed class DeckhandServer : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(options.Devices);
         ArgumentNullException.ThrowIfNull(options.Pairing);
         ArgumentNullException.ThrowIfNull(options.RateLimiter);
+        ArgumentNullException.ThrowIfNull(options.Apps);
 
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
         {
@@ -76,6 +78,10 @@ public sealed class DeckhandServer : IAsyncDisposable
 
         app.MapPost("/api/pair", HandlePair);
         app.MapGet("/api/status", HandleStatus).RequireAuthorization();
+        app.MapGet("/api/apps", HandleListApps).RequireAuthorization();
+        app.MapPost("/api/apps/{id}/launch", HandleLaunchApp).RequireAuthorization();
+        app.MapPost("/api/apps/{id}/close", HandleCloseApp).RequireAuthorization();
+        app.MapPost("/api/apps/{id}/force-close", HandleForceCloseApp).RequireAuthorization();
 
         return new DeckhandServer(app);
     }
@@ -147,6 +153,133 @@ public sealed class DeckhandServer : IAsyncDisposable
                 new DeviceSummary(deviceId, deviceName)),
             statusCode: StatusCodes.Status200OK);
     }
+
+    private static IResult HandleListApps(DeckhandServerOptions options)
+    {
+        var apps = options.Apps.GetApps()
+            .Select(app => new AppSummaryResponse(
+                app.Id,
+                app.Name,
+                app.Running,
+                CloseBehaviorName(app.CloseBehavior),
+                app.ForceCloseAllowed))
+            .ToList();
+        return Results.Json(new AppsResponse(apps), statusCode: StatusCodes.Status200OK);
+    }
+
+    private static async Task<IResult> HandleLaunchApp(
+        string id,
+        DeckhandServerOptions options,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await options.Apps.LaunchAsync(id, cancellationToken);
+            var outcome = result.Outcome switch
+            {
+                AppLaunchOutcome.Started => "started",
+                AppLaunchOutcome.BroughtToFront => "broughtToFront",
+                AppLaunchOutcome.AlreadyRunning => "alreadyRunning",
+                _ => throw new InvalidOperationException("Unknown launch outcome."),
+            };
+
+            return Results.Json(
+                new AppLaunchResponse(result.Id, result.Running, outcome),
+                statusCode: StatusCodes.Status200OK);
+        }
+        catch (AppNotFoundException)
+        {
+            return AppNotFound();
+        }
+        catch (AppOperationException ex)
+        {
+            return AppOperationFailed(ex);
+        }
+    }
+
+    private static async Task<IResult> HandleCloseApp(
+        string id,
+        DeckhandServerOptions options,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await options.Apps.CloseAsync(id, cancellationToken);
+            var outcome = result.Outcome switch
+            {
+                AppCloseOutcome.Closed => "closed",
+                AppCloseOutcome.RunningInTray => "runningInTray",
+                AppCloseOutcome.StillRunning => "stillRunning",
+                AppCloseOutcome.AlreadyStopped => "alreadyStopped",
+                _ => throw new InvalidOperationException("Unknown close outcome."),
+            };
+
+            return Results.Json(
+                new AppCloseResponse(result.Id, result.Running, outcome),
+                statusCode: StatusCodes.Status200OK);
+        }
+        catch (AppNotFoundException)
+        {
+            return AppNotFound();
+        }
+        catch (AppOperationException ex)
+        {
+            return AppOperationFailed(ex);
+        }
+    }
+
+    private static async Task<IResult> HandleForceCloseApp(
+        string id,
+        DeckhandServerOptions options,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await options.Apps.ForceCloseAsync(id, cancellationToken);
+            var outcome = result.Outcome switch
+            {
+                AppForceCloseOutcome.ForceClosed => "forceClosed",
+                AppForceCloseOutcome.AlreadyStopped => "alreadyStopped",
+                _ => throw new InvalidOperationException("Unknown force-close outcome."),
+            };
+
+            return Results.Json(
+                new AppForceCloseResponse(result.Id, result.Running, outcome),
+                statusCode: StatusCodes.Status200OK);
+        }
+        catch (AppNotFoundException)
+        {
+            return AppNotFound();
+        }
+        catch (ForceCloseNotAllowedException)
+        {
+            return Results.Json(
+                new ErrorResponse("force_close_not_allowed", "This app does not allow force close."),
+                statusCode: StatusCodes.Status403Forbidden);
+        }
+        catch (AppOperationException ex)
+        {
+            return AppOperationFailed(ex);
+        }
+    }
+
+    private static IResult AppNotFound() =>
+        Results.Json(
+            new ErrorResponse("app_not_found", "The requested app is not in the allowlist."),
+            statusCode: StatusCodes.Status404NotFound);
+
+    private static IResult AppOperationFailed(AppOperationException exception) =>
+        Results.Json(
+            new ErrorResponse(exception.ErrorCode, exception.Message),
+            statusCode: StatusCodes.Status500InternalServerError);
+
+    private static string CloseBehaviorName(AppCloseBehavior behavior) => behavior switch
+    {
+        AppCloseBehavior.GracefulExit => "gracefulExit",
+        AppCloseBehavior.MinimizeToTray => "minimizeToTray",
+        AppCloseBehavior.GracefulOnly => "gracefulOnly",
+        _ => throw new InvalidOperationException("Unknown close behavior."),
+    };
 
     private static string GetSourceKey(IPAddress? address)
     {

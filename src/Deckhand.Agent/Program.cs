@@ -1,4 +1,6 @@
+using System.Net;
 using Deckhand.Api;
+using Deckhand.Core.Apps;
 using Deckhand.Core.Certificates;
 using Deckhand.Core.Configuration;
 using Deckhand.Core.Devices;
@@ -65,6 +67,10 @@ internal static class Program
         var pairing = new PairingService(devices, timeProvider);
         var rateLimiter = new PairingRateLimiter(timeProvider);
 
+        var appsStore = new AppsConfigStore(paths.AppsFile);
+        var appsLoad = appsStore.LoadOrCreate(() => DefaultAppsConfig.Create(ObsInstallLocator.Locate()));
+        var apps = new AppManager(appsLoad.Config.Apps, new WindowsAppRuntime());
+
         var server = DeckhandServer.Create(new DeckhandServerOptions
         {
             Port = settings.Port,
@@ -72,12 +78,22 @@ internal static class Program
             Devices = devices,
             Pairing = pairing,
             RateLimiter = rateLimiter,
+            Apps = apps,
             TimeProvider = timeProvider,
         });
 
         try
         {
             server.StartAsync().GetAwaiter().GetResult();
+            if (appsLoad.Warnings.Count > 0)
+            {
+                MessageBox.Show(
+                    string.Join(Environment.NewLine + Environment.NewLine, appsLoad.Warnings),
+                    "Deckhand",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+
             using var tray = new TrayApplicationContext(settings.Port, certificate, devices, pairing);
             Application.Run(tray);
         }
