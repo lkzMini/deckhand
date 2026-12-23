@@ -25,7 +25,7 @@ four-tab Android app). Talk to the user in Spanish; no subagents; keep output sh
 ## Phases
 
 1. [x] Audio fix and data model
-2. [ ] Design proposal: render main screens of both apps, then **STOP for approval**
+2. [x] Design proposal in `design/` (`python design/mockups.py`). **Waiting for user approval; do not start phase 3 before it.**
 3. [ ] PC app
 4. [ ] Android app
 5. [ ] Polish
