@@ -8,6 +8,20 @@ TestResults/
 *.coverage
 *.coveragexml
 
+# Android build output (Gradle, Android Studio, APKs)
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+android/captures/
+android/.cxx/
+android/app/release/
+*.apk
+*.aab
+*.ap_
+*.dex
+
 # IDE
 .vs/
 .vscode/

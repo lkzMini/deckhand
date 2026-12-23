@@ -7,7 +7,7 @@ Guidance for AI coding agents working on Deckhand.
 Deckhand is a personal remote control for a Windows 11 PC, used **only on a home LAN**.
 
 - **PC agent:** C# on the current .NET LTS (currently .NET 10), lightweight tray app, running as a normal user (never elevated). No Electron, no web UI, no cloud services.
-- **Client (later):** native Android app in Kotlin with XML views, `minSdk 25`. It must run well on a 1 GB RAM phone.
+- **Android client:** native Android app in Kotlin with XML views, `minSdk 25`, designed to run well on a 1 GB RAM phone.
 - **Language:** all code, comments, docs, commit messages and UI text in English.
 
 ## Milestones
@@ -16,7 +16,7 @@ Implement only the requested milestone; do not build ahead into later milestones
 
 1. **Agent skeleton, HTTPS API and device pairing.** (Done)
 2. **Launch and close allowlisted apps.** (Done)
-3. Android app.
+3. **Android app.** (Done)
 4. OBS control via `obs-websocket`.
 5. Hardware monitoring and WHEA errors.
 6. `winget` and extras.
@@ -24,6 +24,8 @@ Implement only the requested milestone; do not build ahead into later milestones
 Milestone 1 complete: tray app, HTTPS API, self-signed certificate generated on first run, pairing (short-lived one-time code + certificate fingerprint shown in tray), rate-limited pairing, tokens stored hashed, device revocation, single protected `GET /api/status` endpoint, tests, try-it script.
 
 Milestone 2 complete: local `apps.json` allowlist, OBS detection on first run, authenticated app list/launch/close/force-close endpoints, single-instance launch with verified foreground reporting, graceful close policies, explicit force close (forbidden for OBS), extended try script with Windows Credential Manager storage, tests using a fake runtime, manual real-app checklist in `README.md`.
+
+Milestone 3 complete: native Kotlin/XML Android app in `android/` (`com.deckhand.app`, `minSdk 25`), phone and `sw600dp` tablet layouts, dark framework theme, fingerprint-confirmed pairing over pinned TLS, Android Keystore AES-GCM token storage in private SharedPreferences, app list with launch/close and conditional confirmed force close, editable PC address preserving token/pin, clear error messages, no background polling, rotation-safe single-flight controller, 48 JVM unit tests, clean Android lint, APK build/install docs and OBS-only manual device checklist in `README.md`.
 
 ## Milestone 1 design decisions (keep these invariants)
 
@@ -100,6 +102,35 @@ Milestone 2 complete: local `apps.json` allowlist, OBS detection on first run, a
 - `-Pair` or `-Code` forces fresh pairing. On later runs a changed server fingerprint or a `401` must refuse automatically and instruct re-pairing with `-Pair`. `forget` deletes the stored credential locally.
 - Automated tests must never launch, close, force-close or terminate real applications; use the fake runtime. Real-app verification stays in the README manual checklist. Agents must not close or force-close running apps on the user's PC without asking first.
 
+## Milestone 3 design decisions (keep these invariants)
+
+### Structure and toolchain
+
+- Single Android app module in `android/` with package/applicationId `com.deckhand.app`; Gradle wrapper 8.7, AGP 8.5.2, Kotlin 2.0.20, `compileSdk`/`targetSdk` 35, `minSdk` 25, Java/Kotlin target 17. `android.useAndroidX=false`; no Compose, no AndroidX/Material runtime dependencies, no Google Play Services. Only framework views/APIs (`Theme.Material.NoActionBar` dark theme). Test-only deps: JUnit 4.13.2 and `org.json:json:20240303` for JVM tests.
+- `com.deckhand.app.core` is pure Kotlin (no Android imports) and unit-tested on the JVM: fingerprint/hex, address parsing, JSON codec, error mapping, session store abstraction, pairing state machine, action policies. `com.deckhand.app.platform` holds Android glue: raw `SSLSocket` transport, Keystore cipher + SharedPreferences store, application-scoped `DeckhandController`. `DeckhandApplication` is the composition root. Activities/views (`MainActivity`, `PairingActivity`, `AddressActivity`, `AppsAdapter`, `UiUtils`) stay thin and re-render from controller snapshots.
+- Build/lint/test commands from `android/` require `JAVA_HOME` (JDK 17+, e.g. Android Studio JBR) and `ANDROID_HOME` (Android SDK) in the shell. `gradlew.bat lintDebug` must stay clean; keep API-25 compatibility (guard newer APIs with version checks, e.g. edge-to-edge insets only on API 30+). An API 35 emulator does not validate the API 25 baseline.
+
+### Pairing, pinning and storage
+
+- Pairing screen takes PC IP/host, port (default `47470`), one-time code and device name. **Fetch certificate** opens a TLS connection, reads the leaf certificate SHA-256 fingerprint, and sends no HTTP bytes. The phone displays that fingerprint; the user compares it visually with the PC tray. **The code must not be sent until the user taps Confirm & pair.**
+- Confirmation starts a separate TLS connection whose `X509TrustManager` accepts only the confirmed leaf fingerprint; mismatch fails before any headers/code/token bytes are written. Hostname verification is intentionally replaced by certificate pinning so PC IP changes keep working. Observation uses a trust-all manager only to read the leaf cert before any HTTP data exists.
+- Both pairing and API traffic use raw `SSLSocket` HTTP/1.1 with timeouts, no redirects, no proxy, no retries, response size limit. Token format from the pairing response is validated (`[A-Za-z0-9_-]{16,512}`) before use in headers. Pairing code/device name are validated client-side using the same rules as the PC.
+- Token is encrypted with AES-256-GCM using a non-exportable Android Keystore key (`AES/GCM/NoPadding`, random IV, 128-bit tag) and stored with hex IV/ciphertext plus pinned fingerprint, host/port and device metadata in private `SharedPreferences` (`MODE_PRIVATE`). Plaintext token/code never written to storage or logs and never included in saved instance state. `allowBackup=false` plus backup/data-extraction exclusion rules. Decrypt failure or corrupted metadata clears the session and requires pairing; code field has `saveEnabled=false` and is cleared/not restored across rotation.
+- Editing the PC address updates only host/port and **preserves the token and pinned fingerprint**. A certificate mismatch at the new address refuses before sending the token and explains re-pairing. `401` tells the user to re-pair; it does not silently re-pair.
+
+### Main screen, actions and lifecycle
+
+- Main screen shows current address, app list with running state, phone `ListView` and `sw600dp` `GridView`, **Refresh**, **Edit address**, **Re-pair**, launch/close actions. **Never offer force close unless server-provided `forceCloseAllowed` is true** (never for OBS). Confirm before closing OBS / any `gracefulOnly` app and before every force close. Validate action responses against action-specific outcomes and running state.
+- Operations are single-flight: `PairingCoordinator` keeps pairing state and code in an application-scoped controller; `ActionGate` prevents duplicate per-app actions; pairing/load/action callbacks carry operation IDs/epochs to ignore stale results. Rotation/recreation re-renders from controller state: pairing observation/confirmation/pairing is not restarted or duplicated, in-flight actions continue, and pending main-screen confirmation dialogs are saved/restored via instance state (without clearing pending on rotation).
+- **No background polling:** apps load once when main becomes visible for a new session/address (`NOT_LOADED`), on explicit Refresh, or after address/session change. Failed loads stay `FAILED` until manual refresh so rotation does not auto-retry. Callbacks only update controller state; no timers or polling loops.
+- Clear user-facing errors for unknown host, connection refused, timeout, no route, TLS/pin mismatch, revoked/invalid token, wrong/expired code, 403 OBS force close forbidden, 404 unknown app, 429 with wait seconds and sanitized 500s; never expose internal server messages/paths.
+
+### Device testing safety
+
+- Automated tests never launch/close/force-close real apps; UI manual verification uses **only OBS** for real actions. Never launch, close or force-close Claude, Discord or WhatsApp during development/testing; verify them read-only in the list.
+- Ask which device to use before installing an APK; always target explicitly with `adb -s <serial>`. Verify `adb devices` first. Never install/run on an unauthorized or unknown device without confirmation.
+- Do not run firewall rules or change Windows network profile/firewall during development. Documentation only: check `Get-NetConnectionProfile` shows `NetworkCategory : Private`; existing firewall command uses the Release executable path `src\Deckhand.Agent\bin\Release\net10.0-windows\Deckhand.Agent.exe`.
+
 ## Repository layout
 
 ```
@@ -115,26 +146,44 @@ src/Deckhand.Api/   DeckhandServer, DeckhandServerOptions, DeviceTokenAuthentica
 src/Deckhand.Agent/ Program, TrayApplicationContext, PairingDialog, DevicesDialog, IconFactory, WindowsAppRuntime, ObsInstallLocator
 tests/Deckhand.Tests/
 scripts/try-api.ps1
+android/
+  app/src/main/java/com/deckhand/app/
+    core/           Fingerprint, ServerAddress, ApiCodec, Errors, SessionStore, PairingCoordinator, AppActionPolicy
+    platform/       SocketTlsTransport, KeystoreTokenCipher (SharedPreferencesStore), DeckhandController
+    *.kt            DeckhandApplication, MainActivity, PairingActivity, AddressActivity, AppsAdapter, UiUtils
+  app/src/main/res/ layouts (phone + layout-sw600dp), values (theme/colors/strings), drawables, xml backup rules
+  app/src/test/java/com/deckhand/app/core/  JVM unit tests
 ```
 
 ## Commands
 
 ```powershell
+# PC agent
 dotnet build Deckhand.slnx
 dotnet test Deckhand.slnx
 dotnet build Deckhand.slnx -c Release
-dotnet run --project src/Deckhand.Agent
+dotnet run --project src\Deckhand.Agent
+
+# Android (from android/ with JAVA_HOME and ANDROID_HOME set)
+$env:JAVA_HOME = 'D:\Program Files\Android\Android Studio\jbr'
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+.\gradlew.bat testDebugUnitTest
+.\gradlew.bat lintDebug
+.\gradlew.bat assembleDebug
+adb -s <device-serial> install -r app\build\outputs\apk\debug\app-debug.apk
 ```
 
-- `TreatWarningsAsErrors` is enabled repo-wide; keep the build warning-free.
-- Tests use `ManualTimeProvider`, temp directories and loopback Kestrel with ephemeral ports; they must not require elevation or modify the real certificate store.
+- `TreatWarningsAsErrors` is enabled repo-wide; keep the .NET build warning-free. Android lint must report no issues.
+- .NET tests use `ManualTimeProvider`, temp directories and loopback Kestrel with ephemeral ports; they must not require elevation or modify the real certificate store.
 - Integration tests disable parallelization within their collection.
+- Android JVM tests run against pure `core` Kotlin with fake storage/cipher/transport; they must not require an emulator/device or real network/apps.
 
 ## Conventions
 
-- Nullable reference types enabled; file-scoped namespaces; English names/comments/docs.
+- Nullable reference types enabled; file-scoped namespaces; English names/comments/docs. Kotlin code style official.
 - Use `TimeProvider` instead of `DateTimeOffset.UtcNow`/`DateTime.UtcNow` in Core/API logic so expiry and rate limits stay testable (UI timers may use wall clock for countdown display).
-- Never weaken certificate validation or token hashing for convenience. Never put tokens, pairing codes, private keys or real LAN secrets into logs, fixtures or docs.
-- Do not run firewall commands or change firewall rules as part of development.
-- Do not launch, close or force-close real apps during automated tests or investigation without the user's permission; tests use the fake runtime.
+- Never weaken certificate validation or token hashing for convenience. On Android, pinning the confirmed fingerprint is the identity; do not replace it with CA/hostname validation or weaken the pre-send pin check. Never put tokens, pairing codes, private keys or real LAN secrets into logs, fixtures or docs.
+- Do not run firewall commands or change firewall rules/network profile as part of development.
+- Do not launch, close or force-close real apps during automated tests or investigation without the user's permission; tests use the fake runtime. For Android real tests use OBS only; never touch Discord/WhatsApp/Claude.
+- Do not install on a device without asking which device; use explicit `adb -s <serial>`.
 - When behavior changes, update `README.md`, this file if design-relevant, and tests.

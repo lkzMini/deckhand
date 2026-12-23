@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Deckhand</string>
+
+    <string name="pairing_title">Pair with your PC</string>
+    <string name="pairing_intro">Enter the PC\'s IP address, the one-time code shown in the Deckhand tray, and a name for this device.</string>
+    <string name="pairing_repair_warning">Pairing again replaces the token stored on this phone and creates a new device entry on the PC. You can revoke the old device in the tray.</string>
+    <string name="label_host">PC IP address</string>
+    <string name="hint_host">192.168.1.20</string>
+    <string name="label_port">Port</string>
+    <string name="hint_port">47470</string>
+    <string name="label_code">One-time pairing code</string>
+    <string name="hint_code">ABCD-EFGH</string>
+    <string name="label_device_name">Device name</string>
+    <string name="hint_device_name">My phone</string>
+    <string name="action_fetch_certificate">Fetch certificate</string>
+    <string name="pairing_observing">Reading the PC\'s certificate… No pairing code has been sent yet.</string>
+    <string name="pairing_confirm_title">Check this fingerprint on the PC</string>
+    <string name="pairing_confirm_address">PC address: %1$s</string>
+    <string name="pairing_confirm_help">Compare this fingerprint with the one shown in the Deckhand tray on the PC. Only confirm if they match exactly. The code is not sent until you confirm.</string>
+    <string name="action_confirm_pair">Confirm &amp; pair</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="pairing_sending">Fingerprint confirmed. Sending the pairing code…</string>
+    <string name="pairing_in_progress">Pairing is in progress. Please wait…</string>
+
+    <string name="main_loading">Loading apps…</string>
+    <string name="main_empty_loaded">No apps are configured in the PC\'s apps.json allowlist.</string>
+    <string name="main_empty_failed">Could not load the app list. Tap Refresh to try again.</string>
+    <string name="main_empty_not_loaded">No apps loaded yet. Tap Refresh to load the PC\'s allowlist.</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="action_edit_address">Edit address</string>
+    <string name="action_repair">Re-pair</string>
+    <string name="action_launch">Launch</string>
+    <string name="action_close">Close</string>
+    <string name="action_force_close">Force close</string>
+    <string name="app_status_running">Running</string>
+    <string name="app_status_stopped">Stopped</string>
+    <string name="app_status_running_busy">Running • working…</string>
+    <string name="app_status_stopped_busy">Stopped • working…</string>
+
+    <string name="address_title">PC address</string>
+    <string name="address_intro">Change the PC\'s IP address or port. The saved device token and certificate pin stay the same.</string>
+    <string name="action_save_address">Save address</string>
+</resources>

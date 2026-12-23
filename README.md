@@ -2,25 +2,28 @@
 
 Deckhand is a personal remote control for a Windows 11 PC, used only on a home LAN.
 
-- **PC agent (this repository, milestones 1-2):** C# on .NET 10 (LTS), a lightweight Windows Forms tray app running as a normal user. No Electron, no web UI, no cloud services, no elevation.
-- **Android client (milestone 3):** native Kotlin app with XML views, `minSdk 25`, designed to run well on a 1 GB RAM phone.
+- **PC agent:** C# on .NET 10 (LTS), a lightweight Windows Forms tray app running as a normal user. No Electron, no web UI, no cloud services, no elevation.
+- **Android client (`android/`):** native Kotlin app with XML views, `minSdk 25`, designed to run well on a 1 GB RAM phone.
 
-**Current status:** milestones 1 and 2 are complete: agent skeleton, HTTPS API and device pairing; launch and close allowlisted apps. Later milestones are not implemented yet.
+**Current status:** milestones 1, 2 and 3 are complete: agent skeleton, HTTPS API and device pairing; launch and close allowlisted apps; native Android app. Later milestones are not implemented yet.
 
 ## Requirements
 
 - Windows 11 (Windows 10 should also work)
-- [.NET SDK 10.0](https://dotnet.microsoft.com/) to build and run from source
+- [.NET SDK 10.0](https://dotnet.microsoft.com/) to build and run the PC agent
+- For the Android app: JDK 17 or newer (Android Studio's bundled JBR works), Android SDK platform 35 and build-tools. No Android Studio project step is required; the Gradle wrapper builds the app from the command line.
 
 ## Build, test and run
+
+### PC agent
 
 ```powershell
 dotnet build Deckhand.slnx
 dotnet test Deckhand.slnx
-dotnet run --project src/Deckhand.Agent
+dotnet run --project src\Deckhand.Agent
 ```
 
-For a Release build:
+For a Release build and run (this is the executable path used in the firewall command below):
 
 ```powershell
 dotnet build Deckhand.slnx -c Release
@@ -28,6 +31,34 @@ dotnet build Deckhand.slnx -c Release
 ```
 
 The agent has no console window; it runs in the notification area (system tray). Only one instance can run per Windows session.
+
+### Android app
+
+The app lives in `android/` (Gradle wrapper 8.7, Android Gradle Plugin 8.5.2, Kotlin 2.0.20, `compileSdk`/`targetSdk` 35, `minSdk` 25). It uses framework XML views and APIs only: no Compose, no AndroidX/Material runtime dependencies and no Google Play Services. JVM tests use JUnit 4 and `org.json`. The first build downloads the Gradle distribution and test dependencies.
+
+In PowerShell, point Gradle at a JDK 17+ and the Android SDK, then build and check:
+
+```powershell
+$env:JAVA_HOME = 'D:\Program Files\Android\Android Studio\jbr'   # any JDK 17+ works
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"               # your SDK path
+cd android
+.\gradlew.bat testDebugUnitTest
+.\gradlew.bat lintDebug
+.\gradlew.bat assembleDebug
+```
+
+`lintDebug` must stay clean (`No issues found`); it checks API 25 compatibility and catches accidental use of newer APIs. The debug APK is written to `android\app\build\outputs\apk\debug\app-debug.apk`.
+
+From the repository root, install on a device or emulator with `adb`:
+
+```powershell
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" devices
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" -s <device-serial> install -r android\app\build\outputs\apk\debug\app-debug.apk
+```
+
+Always pass `-s <device-serial>` when more than one device or emulator is attached, and confirm which device to install on before running the install command. Then open **Deckhand** on the device (or run `adb -s <device-serial> shell am start -n com.deckhand.app/.MainActivity`).
+
+The primary test device is the 1 GB RAM Moto G (Android 7.1 / API 25). An API 35 emulator verifies newer edge-to-edge/layout behavior only; it does **not** prove API 25 compatibility, so check on the API 25 device as well.
 
 ## Repository layout
 
@@ -38,6 +69,7 @@ The agent has no console window; it runs in the notification area (system tray).
 | `src/Deckhand.Agent` | WinForms tray app: composition root, pairing dialog, devices/revocation dialog, Windows app runtime and OBS detection. |
 | `tests/Deckhand.Tests` | xUnit unit tests and Kestrel HTTPS integration tests (apps use a fake runtime; no real apps are touched). |
 | `scripts/try-api.ps1` | Small script to pair and call the API from this PC with certificate pinning and Credential Manager token storage. |
+| `android/` | Native Android app (`com.deckhand.app`): `core/` pure Kotlin logic with JVM tests, `platform/` Android transport/Keystore/controller, activities/XML layouts including `layout-sw600dp` tablet variants. |
 
 ## First run and local data
 
@@ -392,7 +424,9 @@ The script pairs as `Deckhand CLI (<COMPUTERNAME>)` by default; override with `-
 
 Automated tests never launch, close or terminate real apps; they use a fake runtime. Run this checklist yourself after the build, on a PC with the real apps installed. **Confirm before closing OBS and before any force close; Closing Claude, Discord or WhatsApp may hide them in the tray rather than exit, and force close discards unsaved state.** If an app is in use, skip that item and test later.
 
-1. Start the agent. Verify `%LOCALAPPDATA%\Deckhand\apps.json` was created and includes `claude`, `whatsapp`, `discord` and (if OBS is installed) `obs` with the real detected `obs64.exe` path and `workingDirectory`. If OBS was not found, confirm the explanatory message was shown and add OBS manually if desired.
+For milestone 3 verification on a real device, use **only OBS** for real launch/close actions. Claude, WhatsApp and Discord are left untouched (listed read-only) because they are in constant use; verify their presence, state and buttons from the list only. Automated Android tests never touch any real app.
+
+1. Start the Release agent as a normal user. Verify `%LOCALAPPDATA%\Deckhand\apps.json` was created and includes `claude`, `whatsapp`, `discord` and (if OBS is installed) `obs` with the real detected `obs64.exe` path and `workingDirectory`. If OBS was not found, confirm the explanatory message was shown and add OBS manually if desired.
 2. Pair the try script as above and run `list`. Confirm running flags match which apps are actually running and OBS shows `gracefulOnly` with `forceCloseAllowed: false`.
 3. For each allowed app:
    - Launch it while stopped (`launch <id>`): expect `started` and one app instance/window appears.
@@ -408,11 +442,61 @@ Automated tests never launch, close or terminate real apps; they use a fake runt
 5. Revoke the `Deckhand CLI` device in the tray **Devices...**, then run `list`: expect the script to report HTTP 401 and tell you to re-pair with `-Pair`. Run `forget` and confirm it removes the stored credential. Re-pair with `-Pair` and confirm a new token works; revoke any leftover old `Deckhand CLI` device entry if you don't need it.
 6. Restart the agent and confirm `apps.json` is reused (no duplicate config or OBS warning) and existing device tokens still work while the certificate stays the same.
 
+## Android app
+
+The Android client is a native Kotlin app in `android/` (`com.deckhand.app`). It is intentionally small and framework-only: no Compose, no AndroidX runtime libraries, no Google Play Services. `core/` holds pure Kotlin, JVM-tested logic (fingerprint/hex, address parsing, JSON codec, error mapping, encrypted session store abstraction, pairing state machine and action policies). `platform/` holds the Android glue: a raw `SSLSocket` HTTPS/1.1 transport, Android Keystore AES-GCM encryption, private `SharedPreferences`, and an application-scoped controller that survives activity recreation.
+
+### Screens and behavior
+
+- **Pairing screen:** enter the PC IP/host, port (default `47470`), the one-time code from the tray, and a device name; tap **Fetch certificate**. The phone opens a TLS connection and reads only the server's leaf certificate SHA-256 fingerprint; no HTTP request, code or token is sent. Compare the displayed fingerprint with the PC tray, then tap **Confirm & pair**. Only then does the phone open a new connection pinned to that fingerprint and send `POST /api/pair`. A fingerprint mismatch or untrusted certificate aborts before any HTTP bytes are written. The code is single-use on the PC; if it expired or was invalidated, create a new code in the tray.
+- **Main screen:** shows the current PC address and allowlisted apps with running state and **Launch** / **Close** buttons. Closing OBS (or any `gracefulOnly` app) asks for confirmation. **Force close** is shown only for apps whose server-provided `forceCloseAllowed` is `true` (never OBS) and always asks for confirmation. Actions are serialized per app; buttons show busy state while a request is in flight. One phone layout is used for narrow screens and a two-column grid for tablets (`sw600dp`).
+- **Edit address:** change the PC IP/host or port without re-pairing. The device token and pinned certificate fingerprint are preserved. If the new address presents a different certificate, the request is refused before the token is sent and the app tells you to pair again.
+- **Re-pair:** starts a fresh pairing flow and replaces the saved session on success.
+- **No background polling:** the app loads the app list once when the main screen becomes visible (or on explicit **Refresh**, after an address change, or after pairing). A failed load stays failed until **Refresh** is tapped; rotating the screen does not auto-retry or duplicate requests. Pairing observation, pairing confirmation and app actions keep their single-flight state in the application-scoped controller, and a pending action confirmation survives rotation.
+
+### Android pairing and storage
+
+1. On the PC tray, open **Pair a device...** to show the PC address(es), one-time code and SHA-256 fingerprint.
+2. On the phone, open **Deckhand**, enter the PC's LAN IP/host and port, the code, and a device name, then tap **Fetch certificate**.
+3. Compare the fingerprint on the phone with the fingerprint in the PC tray. The fingerprint is never typed on the phone.
+4. If they match, tap **Confirm & pair**. The code is sent only after this confirmation over a connection pinned to the observed fingerprint.
+5. On success, the token is encrypted with an AES-256-GCM key stored in the Android Keystore; only the IV and ciphertext (hex) plus the pinned fingerprint, address and device metadata are kept in private `SharedPreferences` (`MODE_PRIVATE`). The plaintext token and pairing code are never logged, never written to storage, and the code field is excluded from saved instance state and rotated/cleared when not needed.
+
+If the stored token can no longer be decrypted (for example, the Keystore key was lost), the app clears the saved session and asks you to pair again. Android backup and device transfer are disabled for this app's data (`allowBackup=false` plus explicit exclusion rules), so the encrypted token is not copied to backups.
+
+### Error handling
+
+Clear messages distinguish an unknown host, connection refused (agent not running or wrong port), timeout, no route, TLS failure, certificate pin mismatch (nothing is sent), revoked/invalid token (`401`, pair again), invalid/expired pairing code (`401`, create a new code), OBS force close forbidden (`403`, never offered in UI), unknown app (`404`), rate limiting (`429` with retry seconds) and sanitized agent failures. The app never echoes internal server paths or exception details.
+
+### Android manual verification checklist
+
+Run this after installing the debug APK on the device (use `adb -s <serial>`). **Real actions are only tested with OBS.** Never launch, close or force-close Claude, Discord or WhatsApp during milestone 3 testing; for those, only confirm they appear in the list with the correct running/stopped state and that their buttons are enabled/disabled sensibly. Ask which device to install on before running `adb install`.
+
+1. Make sure the phone and PC are on the same private home network, the PC network profile is **Private**, the Release agent is running, and the firewall rule (see below) allows TCP `47470` only on Private/LocalSubnet. Test `Get-NetConnectionProfile` on the PC first.
+2. Open the app with no saved session: it opens the pairing screen. Verify invalid address/code messages are clear; verify the fingerprint appears only after **Fetch certificate**, that cancelling sends nothing, and that rotating on the confirmation screen keeps the pending fingerprint (no code is sent until you confirm).
+3. Open **Pair a device...** in the tray, enter the LAN IP, code and device name on the phone, fetch the certificate and confirm the fingerprint matches the tray. Confirm pairing succeeds; the device appears in **Devices...**. Verify the app shows the app list and that `obs` shows `gracefulOnly` with **no Force close** button; Claude/WhatsApp/Discord show read-only state and buttons without being launched or closed.
+4. Rotate the phone on the main screen and during an in-progress action/confirmation; confirm no duplicate requests are sent (server log or device list) and the UI recovers with correct busy/state. Rotate during pairing observation/confirmation and confirm pairing is not duplicated or lost.
+5. Use **Refresh** to reload the list; stop the agent and tap **Refresh** to see the clear connection-refused message; start it again and confirm **Refresh** recovers. If OBS is installed and stopped, tap **Launch** for OBS (only OBS) and confirm the PC opens it; tap **Close** for OBS, verify the confirmation dialog mentions recording/streaming, cancel once and then confirm when nothing is recording. Confirm ordinary close never force-terminates OBS, and **Force close** is never offered for OBS.
+6. Use **Edit address** to change e.g. between the PC's LAN IP and hostname (same certificate): the list still loads and no re-pairing is needed. Point it at an unreachable address/port and confirm clear errors; then restore the correct address. Revoke the device in the tray **Devices...**, tap **Refresh**, and confirm the app reports the token is revoked and asks you to pair again with **Re-pair**.
+7. Confirm the app does not poll in the background: leave it on another screen or press Home, watch PC/server activity (or Wi-Fi/data usage), and verify no repeated requests until you return/refresh. Check that the token never appears in logcat (`adb -s <serial> logcat`) or in saved app data in plaintext.
+
 ## Firewall for phone access
 
 The agent **does not modify Windows Firewall and never asks for elevation**. Windows may show its own prompt the first time the agent listens; allow **Private networks only**.
 
-To create the rule explicitly (recommended), run an elevated PowerShell in the repository root after building Release:
+### Check the network profile is Private first
+
+The firewall command below uses `-Profile Private`. If Windows classifies the active network as Public, the rule will not apply and the phone cannot connect. Check in PowerShell:
+
+```powershell
+Get-NetConnectionProfile
+```
+
+Find the active Wi-Fi or Ethernet adapter and confirm it shows `NetworkCategory : Private`. If it shows `Public`, change that network to a private network in Windows Settings (Network & internet), then run the command again. The agent, build and tests never change firewall or network settings.
+
+### Create the rule (Release agent, elevated PowerShell)
+
+Build the PC agent in Release first (`dotnet build Deckhand.slnx -c Release`), then run this in an elevated PowerShell from the repository root:
 
 ```powershell
 $exe = (Resolve-Path .\src\Deckhand.Agent\bin\Release\net10.0-windows\Deckhand.Agent.exe).Path
@@ -422,14 +506,16 @@ New-NetFirewallRule -DisplayName "Deckhand Agent" -Direction Inbound -Action All
 
 - `-Profile Private` and `-RemoteAddress LocalSubnet` restrict access to the home/private network and local subnet only.
 - If you changed the port in `settings.json`, also change `-LocalPort`.
-- If you publish or move the executable, update `-Program`; the rule only applies to that exact executable path.
+- If you publish or move the executable, update `-Program`; the rule only applies to that exact executable path. Running the agent from `bin\Debug` instead of `bin\Release` uses a different executable path and will not match this rule.
 - Remove it later with `Remove-NetFirewallRule -DisplayName "Deckhand Agent"`.
 
 This command is intentionally **not** run by the build, tests, or agent.
 
 ## Tests
 
-`dotnet test Deckhand.slnx` runs 69 tests. None of them launch, close or terminate real applications; all app tests use an in-memory fake runtime.
+`dotnet test Deckhand.slnx` runs 69 .NET tests. None of them launch, close or terminate real applications; all app tests use an in-memory fake runtime.
+
+`android\gradlew.bat testDebugUnitTest` runs 48 JVM tests for the pure Kotlin Android logic (no Android framework required): fingerprint/hex normalization and matching, server address validation, JSON request/response/error codecs and action outcome checks, error message mapping, encrypted session storage/address preservation/decrypt-failure reset, pairing confirmation gating/single-flight/save/failure/cancel, action availability/confirmation policies and duplicate-action gating. Lint checks the Android code/resources/API 25 compatibility.
 
 - **PairingServiceTests:** code format, single use, normalization, expiry, wrong-code counting, invalidation after 5 failed attempts, replacement by a new code, device name validation, clearing.
 - **PairingRateLimiterTests:** per-source limit, global limit, sliding window recovery, rejected attempts not counted.
@@ -447,13 +533,14 @@ This command is intentionally **not** run by the build, tests, or agent.
 - Codes and tokens are never logged. The API is HTTPS only with the generated certificate.
 - The app allowlist lives only in local `%LOCALAPPDATA%\Deckhand\apps.json`; API clients can address apps by id only and cannot supply paths, arguments, environment variables or commands. Process detection and force close are scoped to each app's own install definition, and OBS force close is always forbidden.
 - `scripts/try-api.ps1` stores its device token and pinned fingerprint as a generic Windows Credential Manager entry for the current Windows user (never in files or printed output). Treat the Windows account as trusted, and revoke unused devices from the tray.
+- The Android app pins the certificate fingerprint the user confirmed and refuses certificate changes before sending any token or code; token and code are never logged or saved in plaintext. The token is encrypted with a non-exportable AES-GCM Android Keystore key and stored in private SharedPreferences with backups/device transfer disabled. The one-time code is not stored or restored across rotation, and the app sends no pairing code until the user confirms the displayed fingerprint. Android uses TLS without hostname verification by design (the pinned certificate fingerprint is the identity, so PC IP changes keep working).
 - Pairing is intentionally simple for a home LAN; do not expose the port to the internet or to untrusted networks.
 
 ## Milestones
 
 1. **Agent skeleton, HTTPS API and device pairing.** Done: tray app, HTTPS API, self-signed certificate, pairing with code, rate limiting, hashed tokens, revocation, status endpoint, tests, try-it script.
 2. **Launch and close allowlisted apps.** Done: local `apps.json` allowlist, OBS detection at first run, authenticated app endpoints, single-instance launch/foreground verification, graceful close policies, explicit force close with OBS forbidden, extended try script with Credential Manager storage, tests and manual real-app checklist.
-3. Android app (Kotlin, XML views, `minSdk 25`, 1 GB RAM friendly).
+3. **Android app.** Done: native Kotlin/XML app in `android/` (`minSdk 25`), phone and tablet layouts, dark theme, certificate-fingerprint-confirmed pairing with pinned TLS, Keystore-encrypted token storage, app list with launch/close and policy/confirmation-gated force close, editable PC address preserving token/pin, clear errors, no background polling, rotation-safe single-flight operations, JVM unit tests, clean Android lint, APK build/install docs and OBS-only manual device checklist.
 4. OBS control via `obs-websocket`.
 5. Hardware monitoring and WHEA errors.
 6. `winget` and extras.

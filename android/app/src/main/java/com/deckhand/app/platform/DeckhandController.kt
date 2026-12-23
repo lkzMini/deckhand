@@ -1,0 +1,378 @@
+package com.deckhand.app.platform
+
+import android.os.Handler
+import android.os.Looper
+import com.deckhand.app.core.ActionGate
+import com.deckhand.app.core.ApiCodec
+import com.deckhand.app.core.AppAction
+import com.deckhand.app.core.AppActionPolicy
+import com.deckhand.app.core.AppItem
+import com.deckhand.app.core.AppListLogic
+import com.deckhand.app.core.DeckhandTransport
+import com.deckhand.app.core.ErrorContext
+import com.deckhand.app.core.ErrorMapper
+import com.deckhand.app.core.NetworkFailureKind
+import com.deckhand.app.core.ObserveResult
+import com.deckhand.app.core.PairOutcome
+import com.deckhand.app.core.PairingCoordinator
+import com.deckhand.app.core.PairingState
+import com.deckhand.app.core.ServerAddress
+import com.deckhand.app.core.SessionStore
+import com.deckhand.app.core.StoredSession
+import com.deckhand.app.core.TransportRequest
+import com.deckhand.app.core.TransportResult
+import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+
+interface ControllerListener {
+    fun onPairingChanged() {}
+    fun onMainChanged() {}
+}
+
+enum class AppListLoadState {
+    NOT_LOADED,
+    LOADING,
+    LOADED,
+    FAILED,
+}
+
+data class MainSnapshot(
+    val session: StoredSession?,
+    val apps: List<AppItem>,
+    val loadState: AppListLoadState,
+    val busyAppIds: Set<String>,
+    val statusMessage: String?,
+    val statusIsError: Boolean,
+)
+
+data class PairingSnapshot(
+    val state: PairingState,
+    val error: String?,
+)
+
+/**
+ * Application-scoped controller. It survives Activity recreation, keeps pairing and app actions
+ * single-flight, and posts every state change back to the main thread. There is no polling.
+ */
+class DeckhandController(
+    private val sessionStore: SessionStore,
+    private val transport: DeckhandTransport,
+) {
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val executor: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "deckhand-io").apply { isDaemon = true }
+    }
+    private val listeners = CopyOnWriteArraySet<ControllerListener>()
+    private val pairCoordinator = PairingCoordinator(sessionStore)
+    private val actionGate = ActionGate()
+
+    private var session: StoredSession? = sessionStore.load()
+    private var pairingError: String? = null
+    private var pairingOperationId = 0L
+    private var sessionEpoch = 0L
+    private var loadOperationId = 0L
+
+    private var apps: List<AppItem> = emptyList()
+    private var loadState: AppListLoadState = AppListLoadState.NOT_LOADED
+    private var statusMessage: String? = null
+    private var statusIsError = false
+
+    fun addListener(listener: ControllerListener) {
+        listeners.add(listener)
+    }
+
+    fun removeListener(listener: ControllerListener) {
+        listeners.remove(listener)
+    }
+
+    fun currentSession(): StoredSession? = session
+
+    fun mainSnapshot(): MainSnapshot = MainSnapshot(
+        session = session,
+        apps = apps,
+        loadState = loadState,
+        busyAppIds = actionGate.busyIds(),
+        statusMessage = statusMessage,
+        statusIsError = statusIsError,
+    )
+
+    fun pairingSnapshot(): PairingSnapshot = PairingSnapshot(pairCoordinator.state, pairingError)
+
+    fun prepareFreshPairing() {
+        if (pairCoordinator.state is PairingState.Paired) {
+            pairCoordinator.resetPairedState()
+        }
+        pairingError = null
+        notifyPairing()
+    }
+
+    // ---- Pairing ----
+
+    fun startPairingObservation(
+        address: ServerAddress,
+        rawCode: String,
+        rawDeviceName: String,
+    ): String? {
+        if (pairCoordinator.state is PairingState.Paired) {
+            pairCoordinator.resetPairedState()
+        }
+        pairingError = null
+        val validationError = pairCoordinator.beginObservation(address, rawCode, rawDeviceName)
+        if (validationError != null) {
+            pairingError = validationError
+            notifyPairing()
+            return validationError
+        }
+
+        val operationId = ++pairingOperationId
+        notifyPairing()
+        executor.execute {
+            val result = try {
+                transport.observeCertificate(address, TIMEOUT_MS)
+            } catch (_: Exception) {
+                ObserveResult.Failure(NetworkFailureKind.NETWORK_ERROR)
+            }
+            mainHandler.post {
+                if (operationId != pairingOperationId) return@post
+                if (pairCoordinator.state !is PairingState.Observing) return@post
+                when (result) {
+                    is ObserveResult.Certificate -> {
+                        if (!pairCoordinator.observationSucceeded(result.fingerprint)) {
+                            pairCoordinator.observationFailed()
+                            pairingError = ErrorMapper.invalidResponseMessage()
+                        }
+                    }
+                    is ObserveResult.Failure -> {
+                        pairCoordinator.observationFailed()
+                        pairingError = ErrorMapper.networkMessage(result.kind, address)
+                    }
+                }
+                notifyPairing()
+            }
+        }
+        return null
+    }
+
+    fun confirmPairing() {
+        val pending = pairCoordinator.beginPairing() ?: return
+        pairingError = null
+        val operationId = ++pairingOperationId
+        notifyPairing()
+        executor.execute {
+            val request = TransportRequest(
+                method = "POST",
+                path = "/api/pair",
+                body = ApiCodec.encodePairRequest(pending.code, pending.deviceName),
+                bearerToken = null,
+            )
+            val result = executeRequest(pending.address, pending.fingerprint, request)
+            mainHandler.post {
+                if (operationId != pairingOperationId) return@post
+                if (pairCoordinator.state !is PairingState.Pairing) return@post
+                when (val outcome = pairCoordinator.completePairing(result)) {
+                    is PairOutcome.Success -> {
+                        session = outcome.session
+                        sessionEpoch++
+                        resetMainState()
+                        pairingError = null
+                    }
+                    is PairOutcome.Failure -> {
+                        pairingError = outcome.message
+                    }
+                    PairOutcome.Ignored -> Unit
+                }
+                notifyPairing()
+                notifyMain()
+            }
+        }
+    }
+
+    fun cancelPairing() {
+        when (pairCoordinator.state) {
+            is PairingState.Observing, is PairingState.AwaitingConfirmation -> {
+                pairingOperationId++
+                pairCoordinator.cancel()
+                pairingError = null
+                notifyPairing()
+            }
+            else -> Unit
+        }
+    }
+
+    // ---- Main screen ----
+
+    /** Fetches the list once when the main screen becomes visible for a new session/address. */
+    fun ensureAppsLoaded() {
+        if (session == null) return
+        if (loadState == AppListLoadState.NOT_LOADED) {
+            startLoad()
+        }
+    }
+
+    /** Explicit user refresh; also usable to retry after an error. */
+    fun refreshApps() {
+        if (session == null) return
+        if (loadState == AppListLoadState.LOADING) return
+        statusMessage = null
+        statusIsError = false
+        startLoad()
+    }
+
+    private fun startLoad() {
+        val current = session ?: return
+        loadState = AppListLoadState.LOADING
+        val operationId = ++loadOperationId
+        val epoch = sessionEpoch
+        notifyMain()
+        executor.execute {
+            val request = TransportRequest("GET", "/api/apps", null, current.token)
+            val result = executeRequest(current.address, current.pinFingerprint, request)
+            mainHandler.post {
+                if (epoch != sessionEpoch || operationId != loadOperationId) return@post
+                when (result) {
+                    is TransportResult.Failure -> {
+                        loadState = AppListLoadState.FAILED
+                        statusMessage = ErrorMapper.networkMessage(result.kind, current.address)
+                        statusIsError = true
+                    }
+                    is TransportResult.HttpResponse -> {
+                        if (result.statusCode == 200) {
+                            val parsed = ApiCodec.parseApps(result.body)
+                            if (parsed == null) {
+                                loadState = AppListLoadState.FAILED
+                                statusMessage = ErrorMapper.invalidResponseMessage()
+                                statusIsError = true
+                            } else {
+                                apps = parsed
+                                loadState = AppListLoadState.LOADED
+                                statusMessage = null
+                                statusIsError = false
+                            }
+                        } else {
+                            loadState = AppListLoadState.FAILED
+                            statusMessage = ErrorMapper.httpMessage(
+                                result.statusCode,
+                                result.body,
+                                ErrorContext.LIST,
+                                result.retryAfterHeaderSeconds,
+                            )
+                            statusIsError = true
+                        }
+                    }
+                }
+                notifyMain()
+            }
+        }
+    }
+
+    fun updateAddress(address: ServerAddress): String? {
+        val current = session ?: return "Pair the phone with the PC first."
+        if (actionGate.busyIds().isNotEmpty() || loadState == AppListLoadState.LOADING) {
+            return "Wait for the current request to finish before changing the address."
+        }
+        if (!sessionStore.updateAddress(address)) {
+            return "Could not save the new address. Check device storage and try again."
+        }
+        session = current.copy(address = address)
+        sessionEpoch++
+        resetMainState()
+        notifyMain()
+        return null
+    }
+
+    fun performAction(appId: String, action: AppAction) {
+        val current = session ?: return
+        val app = apps.firstOrNull { it.id == appId } ?: return
+        if (!AppActionPolicy.canInvoke(app, action)) return
+        if (action == AppAction.FORCE_CLOSE && !AppActionPolicy.canOfferForceClose(app)) return
+        if (!actionGate.tryStart(appId)) return
+
+        statusMessage = null
+        statusIsError = false
+        val epoch = sessionEpoch
+        notifyMain()
+        executor.execute {
+            val request = TransportRequest(
+                method = "POST",
+                path = ApiCodec.actionPath(appId, action),
+                body = null,
+                bearerToken = current.token,
+            )
+            val result = executeRequest(current.address, current.pinFingerprint, request)
+            mainHandler.post {
+                if (epoch != sessionEpoch) {
+                    actionGate.finish(appId)
+                    return@post
+                }
+                actionGate.finish(appId)
+                val appName = apps.firstOrNull { it.id == appId }?.name ?: appId
+                when (result) {
+                    is TransportResult.Failure -> {
+                        statusMessage = ErrorMapper.networkMessage(result.kind, current.address)
+                        statusIsError = true
+                    }
+                    is TransportResult.HttpResponse -> {
+                        if (result.statusCode == 200) {
+                            val parsed = ApiCodec.parseActionResult(result.body, appId, action)
+                            if (parsed == null) {
+                                statusMessage = ErrorMapper.invalidResponseMessage()
+                                statusIsError = true
+                            } else {
+                                apps = AppListLogic.applyActionResult(apps, parsed)
+                                statusMessage = AppListLogic.successMessage(appName, action, parsed.outcome)
+                                statusIsError = false
+                            }
+                        } else {
+                            statusMessage = ErrorMapper.httpMessage(
+                                result.statusCode,
+                                result.body,
+                                ErrorContext.ACTION,
+                                result.retryAfterHeaderSeconds,
+                            )
+                            statusIsError = true
+                        }
+                    }
+                }
+                notifyMain()
+            }
+        }
+    }
+
+    private fun resetMainState() {
+        loadOperationId++
+        apps = emptyList()
+        loadState = AppListLoadState.NOT_LOADED
+        statusMessage = null
+        statusIsError = false
+        actionGate.clear()
+    }
+
+    private fun executeRequest(
+        address: ServerAddress,
+        pinnedFingerprint: String,
+        request: TransportRequest,
+    ): TransportResult {
+        return try {
+            transport.request(address, pinnedFingerprint, request, TIMEOUT_MS)
+        } catch (_: Exception) {
+            TransportResult.Failure(NetworkFailureKind.NETWORK_ERROR)
+        }
+    }
+
+    private fun notifyPairing() {
+        for (listener in listeners) {
+            listener.onPairingChanged()
+        }
+    }
+
+    private fun notifyMain() {
+        for (listener in listeners) {
+            listener.onMainChanged()
+        }
+    }
+
+    companion object {
+        private const val TIMEOUT_MS = 6000
+    }
+}

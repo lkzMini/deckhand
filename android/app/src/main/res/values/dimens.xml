@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="screen_padding">16dp</dimen>
+    <dimen name="card_padding">14dp</dimen>
+    <dimen name="app_name_size">18sp</dimen>
+    <dimen name="app_status_size">14sp</dimen>
+    <dimen name="button_text_size">13sp</dimen>
+</resources>
