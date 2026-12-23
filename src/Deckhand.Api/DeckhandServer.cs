@@ -37,6 +37,7 @@ public sealed class DeckhandServer : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(options.RateLimiter);
         ArgumentNullException.ThrowIfNull(options.Apps);
         ArgumentNullException.ThrowIfNull(options.Obs);
+        ArgumentNullException.ThrowIfNull(options.Monitor);
 
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
         {
@@ -86,6 +87,8 @@ public sealed class DeckhandServer : IAsyncDisposable
         app.MapPost("/api/apps/{id}/force-close", HandleForceCloseApp).RequireAuthorization();
 
         ObsEndpoints.Map(app.MapGroup("/api/obs").RequireAuthorization());
+
+        MonitorEndpoints.Map(app.MapGroup("/api/monitor").RequireAuthorization());
 
         return new DeckhandServer(app);
     }

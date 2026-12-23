@@ -1,6 +1,7 @@
 using System.Security.Cryptography.X509Certificates;
 using Deckhand.Core.Apps;
 using Deckhand.Core.Devices;
+using Deckhand.Core.Monitoring;
 using Deckhand.Core.Obs;
 using Deckhand.Core.Pairing;
 
@@ -24,6 +25,8 @@ public sealed class DeckhandServerOptions
     public required AppManager Apps { get; init; }
 
     public required ObsService Obs { get; init; }
+
+    public required MonitorService Monitor { get; init; }
 
     public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
 

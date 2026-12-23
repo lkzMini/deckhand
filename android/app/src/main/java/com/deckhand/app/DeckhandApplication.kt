@@ -1,6 +1,8 @@
 package com.deckhand.app
 
 import android.app.Application
+import com.deckhand.app.core.MonitorCodec
+import com.deckhand.app.core.MonitorState
 import com.deckhand.app.core.ObsCodec
 import com.deckhand.app.core.ObsDeck
 import com.deckhand.app.core.SessionStore
@@ -17,6 +19,9 @@ class DeckhandApplication : Application() {
     lateinit var obs: LiveFeature<ObsDeck>
         private set
 
+    lateinit var monitor: LiveFeature<MonitorState>
+        private set
+
     override fun onCreate() {
         super.onCreate()
         val sessionStore = SessionStore(
@@ -29,5 +34,6 @@ class DeckhandApplication : Application() {
             pollTransport = SocketTlsTransport(keepAlive = true),
         )
         obs = LiveFeature(controller, "/api/obs", { deck -> if (deck?.studio == null) 3000L else 1000L }, ObsCodec::parse)
+        monitor = LiveFeature(controller, "/api/monitor", { 2000L }, MonitorCodec::parse)
     }
 }

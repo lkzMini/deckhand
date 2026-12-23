@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.TextView
+import com.deckhand.app.core.AlertLevel
 import com.deckhand.app.core.Confirmation
 import com.deckhand.app.platform.DeckhandController
 
@@ -13,6 +14,7 @@ import com.deckhand.app.platform.DeckhandController
 enum class NavTab(val buttonId: Int, val titleResource: Int, val activity: Class<out Activity>) {
     DECK(R.id.nav_deck, R.string.nav_deck, MainActivity::class.java),
     APPS(R.id.nav_apps, R.string.nav_apps, AppsActivity::class.java),
+    MONITOR(R.id.nav_monitor, R.string.nav_monitor, MonitorActivity::class.java),
 }
 
 /**
@@ -81,6 +83,7 @@ abstract class ScreenActivity(
             return
         }
         findViewById<TextView>(R.id.address_text).text = session.address.baseUrl
+        updateMonitorAlert()
         onScreenStarted()
     }
 
@@ -93,6 +96,15 @@ abstract class ScreenActivity(
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(KEY_PENDING_CONFIRMATION, pendingConfirmation)
+    }
+
+    /** Marks the Monitor tab if the last reading had an alert. It does not poll from other screens. */
+    protected fun updateMonitorAlert() {
+        val state = deckhand.monitor.value
+        val alerting = state != null && state.alertLevel != AlertLevel.NORMAL
+        val button = findViewById<TextView>(R.id.nav_monitor)
+        button.isActivated = alerting
+        button.setText(if (alerting) R.string.nav_monitor_alert else R.string.nav_monitor)
     }
 
     protected fun showBanner(message: String?, isError: Boolean) {

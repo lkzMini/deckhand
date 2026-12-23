@@ -3,6 +3,7 @@
     <Project Path="src/Deckhand.Agent/Deckhand.Agent.csproj" />
     <Project Path="src/Deckhand.Api/Deckhand.Api.csproj" />
     <Project Path="src/Deckhand.Core/Deckhand.Core.csproj" />
+    <Project Path="src/Deckhand.SensorService/Deckhand.SensorService.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Deckhand.Tests/Deckhand.Tests.csproj" />

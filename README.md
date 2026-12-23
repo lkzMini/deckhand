@@ -5,7 +5,7 @@ Deckhand is a personal remote control for a Windows 11 PC, used only on a home L
 - **PC agent:** C# on .NET 10 (LTS), a lightweight Windows Forms tray app running as a normal user. No Electron, no web UI, no cloud services, no elevation.
 - **Android client (`android/`):** native Kotlin app with XML views, `minSdk 25`, designed to run well on a 1 GB RAM phone.
 
-**Current status:** milestones 1 to 4 are complete: agent skeleton, HTTPS API and device pairing; launch and close allowlisted apps; native Android app; OBS stream deck.
+**Current status:** milestones 1 to 5 are complete: agent skeleton, HTTPS API and device pairing; launch and close allowlisted apps; native Android app; OBS stream deck; hardware monitor.
 
 ## Requirements
 
@@ -64,10 +64,12 @@ The primary test device is the 1 GB RAM Moto G (Android 7.1 / API 25). An API 35
 
 | Path | Purpose |
 | --- | --- |
-| `src/Deckhand.Core` | Pairing, device tokens, certificate handling, settings, app allowlist/config, launch/close orchestration and the OBS client. No UI or HTTP dependencies. |
+| `src/Deckhand.Core` | Pairing, device tokens, certificate handling, settings, app allowlist/config, launch/close orchestration, the OBS client and hardware monitoring. No UI or HTTP dependencies. |
 | `src/Deckhand.Api` | ASP.NET Core Minimal API host: HTTPS, pairing endpoint, app endpoints, bearer authentication, status endpoint. |
-| `src/Deckhand.Agent` | WinForms tray app: composition root, pairing dialog, devices/revocation dialog, Windows app runtime and OBS detection. |
+| `src/Deckhand.Agent` | WinForms tray app: composition root, pairing dialog, devices/revocation dialog, Windows app runtime, OBS detection and hardware readings that need no elevation. |
+| `src/Deckhand.SensorService` | Optional, separate elevated Windows service that only publishes temperatures on a local pipe. |
 | `tests/Deckhand.Tests` | xUnit unit tests and Kestrel HTTPS integration tests (apps use a fake runtime; no real apps are touched). |
+| `scripts/install-sensor-service.ps1` | Installs or removes the optional sensor service (run it elevated). |
 | `scripts/try-api.ps1` | Small script to pair and call the API from this PC with certificate pinning and Credential Manager token storage. |
 | `android/` | Native Android app (`com.deckhand.app`): `core/` pure Kotlin logic with JVM tests, `platform/` Android transport/Keystore/controller, activities/XML layouts including `layout-sw600dp` tablet variants. |
 
@@ -402,6 +404,57 @@ Commands are idempotent (starting a running recording does nothing) and return t
 | `503` | `obs_not_running`, `obs_password_required`, `obs_authentication_failed`, `obs_unavailable` | No usable OBS connection; nothing was sent. |
 | `503` | `obs_result_unknown` | The connection was lost after sending the command. It is not repeated. |
 
+### `GET /api/monitor`
+
+Requires the bearer token. Read-only. The PC takes a sample only when a client asks, so nothing runs while no phone shows the monitor.
+
+```json
+{
+  "alertLevel": "normal",
+  "cpu": { "loadPercent": 12.6 },
+  "gpu": { "name": "AMD Radeon RX 9070 XT", "loadPercent": 3 },
+  "memory": { "usedBytes": 8589934592, "totalBytes": 34276966400 },
+  "disks": [
+    { "name": "C:", "usedBytes": 429496729600, "totalBytes": 998579896320, "activePercent": 4.2, "readBytesPerSecond": 2048, "writeBytesPerSecond": 0 }
+  ],
+  "network": { "receivedBytesPerSecond": 1572864, "sentBytesPerSecond": 5120 },
+  "temperatures": [
+    { "name": "GPU Core", "kind": "gpu", "celsius": 54, "level": "normal" }
+  ],
+  "sensorService": "notRunning",
+  "whea": { "available": true, "level": "normal", "recentErrors": 0, "recentCorrected": 0, "events": [] }
+}
+```
+
+- Levels are `normal`, `warning` and `critical`. Temperature limits: CPU and GPU 85/95 °C, GPU hot spot 95/105 °C, GPU memory 100/108 °C, drives 70/80 °C. Motherboard sensors are shown but never raise an alert, because their names and scaling are unreliable.
+- `sensorService` is `connected`, `driverMissing` (the service runs but PawnIO is not installed) or `notRunning`. Without the service, CPU and drive temperatures are missing and everything else works.
+- `whea` lists up to 20 Windows hardware error events from the last 30 days. `recentErrors` and `recentCorrected` count the last 7 days and raise a critical or a warning alert. `available: false` means the log could not be read, which is not the same as no errors.
+- `gpu` is omitted when no supported GPU is found.
+
+### Optional sensor service
+
+Windows gives CPU, motherboard and drive temperatures only to administrators, and CPU temperatures also need the [PawnIO](https://pawnio.eu) driver. The tray agent never runs elevated, so those readings come from a small separate service. It runs as LocalSystem, takes no input at all, and writes readings to a local named pipe that only your Windows account can open and that refuses network logons.
+
+Build it from a normal PowerShell:
+
+```powershell
+dotnet publish src\Deckhand.SensorService -c Release -o artifacts\sensor-service
+```
+
+Then, from an **elevated** PowerShell in the repository root:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install-sensor-service.ps1
+```
+
+The script copies the files to `C:\Program Files\Deckhand\SensorService`, checks that normal users cannot change them, and creates the automatic service `DeckhandSensors`. If you elevate with a different administrator account, add `-UserName 'PC\you'` with the account that runs the agent. Repeat both steps to update it. To remove it:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install-sensor-service.ps1 -Uninstall
+```
+
+The script never installs PawnIO; it only tells you whether it is present.
+
 ### Set up OBS
 
 1. In OBS open **Tools > WebSocket Server Settings**, tick **Enable WebSocket server**, keep port `4455` and authentication enabled.
@@ -500,6 +553,7 @@ The Android client is a native Kotlin app in `android/` (`com.deckhand.app`). It
 
 - **Pairing screen:** enter the PC IP/host, port (default `47470`), the one-time code from the tray, and a device name; tap **Fetch certificate**. The phone opens a TLS connection and reads only the server's leaf certificate SHA-256 fingerprint; no HTTP request, code or token is sent. Compare the displayed fingerprint with the PC tray, then tap **Confirm & pair**. Only then does the phone open a new connection pinned to that fingerprint and send `POST /api/pair`. A fingerprint mismatch or untrusted certificate aborts before any HTTP bytes are written. The code is single-use on the PC; if it expired or was invalidated, create a new code in the tray.
 - **Deck (main screen):** a grid of large live tiles: stream, record, pause, every audio input and every scene. Starting or stopping a stream and stopping a recording ask for confirmation; if the state changes while the dialog is open, the dialog closes instead of doing something else. If the PC stops answering, the last tiles stay visible but are dimmed and disabled. When OBS is closed the screen offers **Launch OBS**.
+- **Monitor:** cards for CPU, GPU, memory, temperatures, disks, network and hardware errors, updated every two seconds only while the screen is visible. High temperatures and recent hardware errors turn their card amber or red, appear in a banner and mark the **Monitor** tab. Tap **Hardware errors** for the list of events.
 - **Apps:** allowlisted apps with running state and **Launch** / **Close** buttons. Closing OBS (or any `gracefulOnly` app) asks for confirmation. **Force close** is shown only for apps whose server-provided `forceCloseAllowed` is `true` (never OBS) and always asks for confirmation. Actions are serialized per app; buttons show busy state while a request is in flight. One phone layout is used for narrow screens and a two-column grid for tablets (`sw600dp`).
 - **Connection:** change the PC IP/host or port without re-pairing, or start a new pairing. The device token and pinned certificate fingerprint are preserved. If the new address presents a different certificate, the request is refused before the token is sent and the app tells you to pair again.
 - **Pair again** (on the Connection screen) starts a fresh pairing flow and replaces the saved session on success.
@@ -541,6 +595,13 @@ Do this with OBS only, and never start a real stream just to test.
 4. Tap **Stream** and cancel the dialog. Nothing must happen in OBS.
 5. Record a short clip: start, pause, resume, stop with confirmation. While it records, **Close** for OBS on the Apps screen must be refused. Repeat the refusal with the replay buffer and the virtual camera running.
 6. Turn Wi-Fi off on the phone: the tiles dim and stop reacting. Turn it on: they recover by themselves.
+
+### Monitor verification checklist
+
+1. Open **Monitor** and compare CPU, memory, disk and network with Task Manager; small differences are normal.
+2. Without the sensor service the banner says that CPU and drive temperatures are missing; the rest keeps working.
+3. Install the sensor service, wait a few seconds and check that CPU and drive temperatures appear. Stop the `DeckhandSensors` service: they disappear and the banner returns.
+4. Tap **Hardware errors** and compare it with Event Viewer (System log, source WHEA-Logger).
 
 ## Firewall for phone access
 
@@ -587,6 +648,7 @@ This command is intentionally **not** run by the build, tests, or agent.
 - **AppManagerTests:** running state/policies, launch once vs foreground-verified `broughtToFront` vs `alreadyRunning`, activation for tray-hidden apps, OBS graceful-only, sanitized failures, ordinary close never force-terminates, explicit force close policy and OBS rejection.
 - **ObsServiceTests, ObsApiIntegrationTests:** the real WebSocket client against a fake obs-websocket 5.x server: authentication, state, fixed commands, confirmations, reconnects, and every reason to refuse closing OBS.
 - **ApiIntegrationTests:** real Kestrel HTTPS server with pinned certificate: pair then status, 401 cases, revocation, code invalidation after 5 failures and 429 rate limiting, invalid device names, unknown code.
+- **MonitorTests:** sampling, caching, alert limits, WHEA history, missing sources, the monitor endpoint, and the sensor pipe over a real local pipe.
 - **AppApiIntegrationTests:** app endpoint auth, allowlist state/policies, launch/close/force-close responses and outcomes, OBS force-close 403, sanitized launch errors, unknown ids, client bodies/query ignored, ordinary close never force-terminates.
 
 ## Security notes
@@ -597,6 +659,7 @@ This command is intentionally **not** run by the build, tests, or agent.
 - The app allowlist lives only in local `%LOCALAPPDATA%\Deckhand\apps.json`; API clients can address apps by id only and cannot supply paths, arguments, environment variables or commands. Process detection and force close are scoped to each app's own install definition, and OBS force close is always forbidden.
 - `scripts/try-api.ps1` stores its device token and pinned fingerprint as a generic Windows Credential Manager entry for the current Windows user (never in files or printed output). Treat the Windows account as trusted, and revoke unused devices from the tray.
 - The Android app pins the certificate fingerprint the user confirmed and refuses certificate changes before sending any token or code; token and code are never logged or saved in plaintext. The token is encrypted with a non-exportable AES-GCM Android Keystore key and stored in private SharedPreferences with backups/device transfer disabled. The one-time code is not stored or restored across rotation, and the app sends no pairing code until the user confirms the displayed fingerprint. Android uses TLS without hostname verification by design (the pinned certificate fingerprint is the identity, so PC IP changes keep working).
+- The optional sensor service is the only elevated part. It accepts no input, its pipe is outbound-only and limited to one Windows account, and the agent only trusts a pipe owned by SYSTEM.
 - Pairing is intentionally simple for a home LAN; do not expose the port to the internet or to untrusted networks.
 
 ## Milestones
@@ -605,5 +668,5 @@ This command is intentionally **not** run by the build, tests, or agent.
 2. **Launch and close allowlisted apps.** Done: local `apps.json` allowlist, OBS detection at first run, authenticated app endpoints, single-instance launch/foreground verification, graceful close policies, explicit force close with OBS forbidden, extended try script with Credential Manager storage, tests and manual real-app checklist.
 3. **Android app.** Done: native Kotlin/XML app in `android/` (`minSdk 25`), phone and tablet layouts, dark theme, certificate-fingerprint-confirmed pairing with pinned TLS, Keystore-encrypted token storage, app list with launch/close and policy/confirmation-gated force close, editable PC address preserving token/pin, clear errors, no background polling, rotation-safe single-flight operations, JVM unit tests, clean Android lint, APK build/install docs and OBS-only manual device checklist.
 4. **OBS stream deck.** Done: loopback-only obs-websocket client, DPAPI-protected password entered in the tray, fixed endpoints, OBS close protection, live tile grid on Android with confirmations and keep-alive polling only while visible.
-5. Hardware monitoring and WHEA errors.
+5. **Hardware monitor.** Done: usage, temperatures and WHEA events without elevation, an optional read-only sensor service for administrator-only sensors, alerts, Android monitor screen polled only while visible.
 6. `winget` and extras.

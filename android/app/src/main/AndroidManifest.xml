@@ -29,6 +29,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".MonitorActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".PairingActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />

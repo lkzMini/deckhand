@@ -18,12 +18,14 @@ Implement only the requested milestone; do not build ahead into later milestones
 2. **Launch and close allowlisted apps.** (Done)
 3. **Android app.** (Done)
 4. **OBS stream deck.** (Done)
-5. Hardware monitoring and WHEA errors.
+5. **Hardware monitoring and WHEA errors.** (Done)
 6. `winget` and extras.
 
 Milestone 1 complete: tray app, HTTPS API, self-signed certificate generated on first run, pairing (short-lived one-time code + certificate fingerprint shown in tray), rate-limited pairing, tokens stored hashed, device revocation, single protected `GET /api/status` endpoint, tests, try-it script.
 
 Milestone 2 complete: local `apps.json` allowlist, OBS detection on first run, authenticated app list/launch/close/force-close endpoints, single-instance launch with verified foreground reporting, graceful close policies, explicit force close (forbidden for OBS), extended try script with Windows Credential Manager storage, tests using a fake runtime, manual real-app checklist in `README.md`.
+
+Milestone 5 complete: on-demand monitor endpoint, optional read-only elevated sensor service, WHEA history and alerts, Android monitor screen.
 
 Milestone 4 complete: loopback-only OBS client with DPAPI-protected password, fixed OBS endpoints, OBS close protection, Android tile deck with live state and confirmations.
 
@@ -156,6 +158,15 @@ Milestone 3 complete: native Kotlin/XML Android app in `android/` (`com.deckhand
 
 - OBS client changes can be checked against a real OBS without touching the user's profile: run a copy of the OBS folder with `--portable --multi` and another WebSocket port. Never start a stream, and ask before recording.
 
+## Milestone 5 design decisions (keep these invariants)
+
+- `MonitorService` samples only when a client asks (`GET /api/monitor`); no timers. Snapshots are cached 900 ms and WHEA results 30 s. Each source may fail on its own without failing the response.
+- LibreHardwareMonitorLib in the agent is used only for the GPU, which needs no elevation. The agent never opens CPU, motherboard or storage sensors.
+- `Deckhand.SensorService` is the only elevated code. It takes no input: the pipe `Deckhand.Sensors.v1` is outbound-only, its ACL allows one user SID (from `--user-sid`, set at install time) and denies network logons, and `FirstPipeInstance` prevents squatting. The agent accepts the pipe only when its owner is SYSTEM. Never add commands, paths or settings to this pipe. Sensors open on demand and close after one idle minute.
+- It is installed only by the user, with `scripts/install-sensor-service.ps1`, into `Program Files`; the script verifies that normal users cannot write there. Never install drivers; PawnIO is detected and documented only.
+- Temperature limits live in Core, not in the client. Motherboard sensors never alert. WHEA alerts cover the last 7 days: error is critical, corrected is a warning. "Event log unreadable" must stay distinct from "no errors".
+- Android: `MonitorActivity` polls every 2 seconds only while visible. Other screens only reuse the last snapshot to mark the tab.
+
 ## Repository layout
 
 ```
@@ -165,13 +176,15 @@ src/Deckhand.Core/
   Configuration/    AgentPaths, AgentSettings, AgentSettingsStore, AtomicFile
   Devices/          DeviceStore, DeviceInfo
   Network/          NetworkAddresses
+  Monitoring/       MonitorService, MonitorModels, SensorPipe
   Obs/              ObsService, ObsWebSocketSession, ObsSettingsStore, ObsModels
   Pairing/          PairingService, PairingRateLimiter
   Security/         TokenGenerator
-src/Deckhand.Api/   DeckhandServer, ObsEndpoints, DeckhandServerOptions, DeviceTokenAuthenticationHandler, ApiContracts
-src/Deckhand.Agent/ Program, TrayApplicationContext, PairingDialog, DevicesDialog, ObsDialog (+ DialogLayout), IconFactory, WindowsAppRuntime, WindowsObsSupport, ObsInstallLocator
+src/Deckhand.Api/   DeckhandServer, ObsEndpoints, MonitorEndpoints, DeckhandServerOptions, DeviceTokenAuthenticationHandler, ApiContracts
+src/Deckhand.Agent/ Program, TrayApplicationContext, PairingDialog, DevicesDialog, ObsDialog (+ DialogLayout), IconFactory, WindowsAppRuntime, WindowsObsSupport, WindowsMonitorSources, ObsInstallLocator
+src/Deckhand.SensorService/ Program, ElevatedSensorReader (optional LocalSystem service)
 tests/Deckhand.Tests/
-scripts/try-api.ps1
+scripts/try-api.ps1, install-sensor-service.ps1
 android/
   app/src/main/java/com/deckhand/app/
     core/           Fingerprint, ServerAddress, Json, ApiCodec, Errors, SessionStore, PairingCoordinator, AppActionPolicy, LiveState, ObsModels

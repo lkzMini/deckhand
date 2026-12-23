@@ -5,6 +5,7 @@ using Deckhand.Api;
 using Deckhand.Core.Apps;
 using Deckhand.Core.Certificates;
 using Deckhand.Core.Devices;
+using Deckhand.Core.Monitoring;
 using Deckhand.Core.Obs;
 using Deckhand.Core.Pairing;
 
@@ -289,6 +290,45 @@ internal sealed class FakeObsProcessProbe : IObsProcessProbe
     public bool IsRunning() => Running;
 }
 
+internal sealed class FakeSystemSampler : ISystemSampler
+{
+    public int Calls { get; private set; }
+
+    public Queue<SystemSample> Samples { get; } = new();
+
+    public SystemSample Sample()
+    {
+        Calls++;
+        return Samples.TryDequeue(out var sample) ? sample : new SystemSample(0, 0, 4, 16, 0, 0, []);
+    }
+}
+
+internal sealed class FakeGpuReader : IGpuReader
+{
+    public GpuReading? Reading { get; set; }
+
+    public GpuReading? Read() => Reading;
+}
+
+internal sealed class FakeWheaEventReader : IWheaEventReader
+{
+    public List<WheaEvent> Events { get; } = [];
+
+    public Exception? Failure { get; set; }
+
+    public IReadOnlyList<WheaEvent> Read(DateTimeOffset since, int maximum) =>
+        Failure is null
+            ? Events.Where(item => item.TimeUtc >= since).Take(maximum).ToList()
+            : throw Failure;
+}
+
+internal sealed class FakeSensorServiceClient : ISensorServiceClient
+{
+    public SensorServiceSnapshot? Snapshot { get; set; }
+
+    public Task<SensorServiceSnapshot?> ReadAsync(CancellationToken cancellationToken) => Task.FromResult(Snapshot);
+}
+
 /// <summary>
 /// Hosts the real Kestrel server over HTTPS on a loopback ephemeral port for API integration tests.
 /// </summary>
@@ -327,6 +367,7 @@ internal sealed class ApiTestHost : IAsyncDisposable
             RateLimiter = RateLimiter,
             Apps = AppManager,
             Obs = Obs,
+            Monitor = new MonitorService(Sampler, Gpu, Whea, Sensors, Time, static (_, _) => Task.CompletedTask),
             TimeProvider = Time,
             AgentName = "Deckhand Agent",
             Version = "0.1.0-test",
@@ -353,6 +394,14 @@ internal sealed class ApiTestHost : IAsyncDisposable
 
     /// <summary>What the app manager is told when it checks OBS before closing it.</summary>
     public ObsActivity ObsActivity { get; set; } = ObsActivity.Idle;
+
+    public FakeSystemSampler Sampler { get; } = new();
+
+    public FakeGpuReader Gpu { get; } = new();
+
+    public FakeWheaEventReader Whea { get; } = new();
+
+    public FakeSensorServiceClient Sensors { get; } = new();
 
     public ObsSettingsStore ObsSettings { get; }
 

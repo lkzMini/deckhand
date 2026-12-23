@@ -4,6 +4,7 @@ using Deckhand.Core.Apps;
 using Deckhand.Core.Certificates;
 using Deckhand.Core.Configuration;
 using Deckhand.Core.Devices;
+using Deckhand.Core.Monitoring;
 using Deckhand.Core.Network;
 using Deckhand.Core.Obs;
 using Deckhand.Core.Pairing;
@@ -74,6 +75,14 @@ internal static class Program
         var obs = new ObsService(obsSettings, new WindowsObsProcessProbe(), timeProvider);
         var apps = new AppManager(appsLoad.Config.Apps, new WindowsAppRuntime(), obs.GetActivityAsync);
 
+        using var gpu = new LibreGpuReader();
+        var monitor = new MonitorService(
+            new WindowsSystemSampler(),
+            gpu,
+            new WindowsWheaEventReader(),
+            new SensorPipeClient(),
+            timeProvider);
+
         var server = DeckhandServer.Create(new DeckhandServerOptions
         {
             Port = settings.Port,
@@ -83,6 +92,7 @@ internal static class Program
             RateLimiter = rateLimiter,
             Apps = apps,
             Obs = obs,
+            Monitor = monitor,
             TimeProvider = timeProvider,
         });
 

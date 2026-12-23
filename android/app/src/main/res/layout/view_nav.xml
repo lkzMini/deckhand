@@ -14,4 +14,9 @@
         android:id="@+id/nav_apps"
         style="@style/DeckhandNavItem"
         android:text="@string/nav_apps" />
+
+    <TextView
+        android:id="@+id/nav_monitor"
+        style="@style/DeckhandNavItem"
+        android:text="@string/nav_monitor" />
 </LinearLayout>

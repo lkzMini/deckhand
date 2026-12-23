@@ -42,6 +42,11 @@
 
     <string name="nav_deck">Deck</string>
     <string name="nav_apps">Apps</string>
+    <string name="nav_monitor">Monitor</string>
+    <string name="nav_monitor_alert">Monitor !</string>
+    <string name="monitor_loading">Reading the PC\'s sensors…</string>
+    <string name="monitor_errors_title">Hardware errors</string>
+    <string name="action_done">Done</string>
     <string name="deck_loading">Connecting to the PC…</string>
     <string name="deck_obs_starting">OBS is starting on the PC.</string>
     <string name="tile_busy">Working…</string>

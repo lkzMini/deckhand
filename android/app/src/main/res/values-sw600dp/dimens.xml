@@ -14,5 +14,7 @@
     <dimen name="tile_spacing">12dp</dimen>
     <dimen name="tile_icon_size">30dp</dimen>
     <dimen name="tile_title_size">19sp</dimen>
+    <dimen name="metric_value_size">28sp</dimen>
+    <dimen name="metric_detail_size">14sp</dimen>
     <integer name="card_columns">2</integer>
 </resources>

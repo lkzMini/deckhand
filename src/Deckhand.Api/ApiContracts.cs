@@ -51,3 +51,43 @@ public sealed record ObsRecordResponse(bool Active, bool Paused, long DurationMs
 public sealed record ObsSceneResponse(string Id, string Name);
 
 public sealed record ObsInputResponse(string Id, string Name, bool Muted);
+
+/// <summary>Alert levels are normal, warning or critical.</summary>
+public sealed record MonitorResponse(
+    string AlertLevel,
+    CpuResponse Cpu,
+    GpuResponse? Gpu,
+    MemoryResponse Memory,
+    IReadOnlyList<DiskResponse> Disks,
+    NetworkResponse Network,
+    IReadOnlyList<TemperatureResponse> Temperatures,
+    string SensorService,
+    WheaResponse Whea);
+
+public sealed record CpuResponse(double LoadPercent);
+
+public sealed record GpuResponse(string Name, double? LoadPercent);
+
+public sealed record MemoryResponse(long UsedBytes, long TotalBytes);
+
+public sealed record DiskResponse(
+    string Name,
+    long UsedBytes,
+    long TotalBytes,
+    double ActivePercent,
+    long ReadBytesPerSecond,
+    long WriteBytesPerSecond);
+
+public sealed record NetworkResponse(long ReceivedBytesPerSecond, long SentBytesPerSecond);
+
+public sealed record TemperatureResponse(string Name, string Kind, double Celsius, string Level);
+
+/// <summary><c>Available</c> is false when the event log could not be read, which is not "no errors".</summary>
+public sealed record WheaResponse(
+    bool Available,
+    string Level,
+    int RecentErrors,
+    int RecentCorrected,
+    IReadOnlyList<WheaEventResponse> Events);
+
+public sealed record WheaEventResponse(DateTimeOffset TimeUtc, int EventId, string Severity, string Description);
