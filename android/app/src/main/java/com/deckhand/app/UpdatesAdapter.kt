@@ -47,7 +47,14 @@ class UpdatesAdapter(private val context: Context) : BaseAdapter() {
         holder.status.visibility = if (status == null) View.GONE else View.VISIBLE
         holder.status.text = status
         holder.status.setTextColor(
-            context.getColor(if (item.status == UpdateStatus.FAILED) R.color.error else R.color.text_primary),
+            context.getColor(
+                when (item.status) {
+                    UpdateStatus.DONE -> R.color.ok
+                    UpdateStatus.FAILED, UpdateStatus.RESTART_REQUIRED -> R.color.warning
+                    UpdateStatus.CANCELLED -> R.color.off
+                    else -> R.color.text_primary
+                },
+            ),
         )
         return view
     }

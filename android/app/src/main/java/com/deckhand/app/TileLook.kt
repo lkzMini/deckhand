@@ -1,5 +1,7 @@
 package com.deckhand.app
 
+import com.deckhand.app.core.DeckTile
+import com.deckhand.app.core.DeckTiles
 import com.deckhand.app.core.TileIcon
 import com.deckhand.app.core.TileTone
 
@@ -11,6 +13,19 @@ object TileLook {
         TileTone.LIVE -> R.drawable.bg_tile_live
         TileTone.WARNING -> R.drawable.bg_tile_warning
     }
+
+    /** Icon and status color: what is on, paused or off, next to the label that says it. */
+    fun accent(tile: DeckTile): Int = when {
+        tile.tone == TileTone.LIVE -> R.color.text_on_fill
+        tile.tone == TileTone.WARNING -> R.color.warning
+        tile.tone == TileTone.ACTIVE -> R.color.accent
+        !tile.enabled -> R.color.off
+        tile.key.startsWith(INPUT) -> R.color.ok
+        tile.key == DeckTiles.KEY_STREAM || tile.key == DeckTiles.KEY_RECORD -> R.color.off
+        else -> R.color.text_primary
+    }
+
+    private const val INPUT = "input:"
 
     fun icon(icon: TileIcon): Int = when (icon) {
         TileIcon.STREAM -> R.drawable.ic_stream

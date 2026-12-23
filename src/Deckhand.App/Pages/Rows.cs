@@ -17,7 +17,7 @@ public sealed class DeviceRow(DeviceInfo device)
 
     public string State => Ui.IsOnline(device.LastUsedAtUtc) ? Ui.Text("Online") : string.Empty;
 
-    public Brush Brush => Ui.Brush(Ui.IsOnline(device.LastUsedAtUtc) ? "OkBrush" : "MutedBrush");
+    public Brush Brush => Ui.Brush(Ui.IsOnline(device.LastUsedAtUtc) ? "OkBrush" : "OffBrush");
 }
 
 public sealed class CheckRow

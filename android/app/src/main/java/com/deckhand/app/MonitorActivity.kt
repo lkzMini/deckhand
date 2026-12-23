@@ -39,7 +39,7 @@ class MonitorActivity : ScreenActivity(R.layout.activity_monitor, NavTab.MONITOR
         val failure = monitor.failure
         grid.visibility = if (state == null) View.GONE else View.VISIBLE
         when {
-            failure != null -> showChip(R.string.chip_offline, R.color.danger)
+            failure != null -> showChip(R.string.chip_offline, R.color.off)
             state != null -> showChip(R.string.chip_connected)
             else -> showChip(null)
         }

@@ -1,5 +1,6 @@
 package com.deckhand.app
 
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -11,6 +12,7 @@ import com.deckhand.app.core.DeckTile
 import com.deckhand.app.core.DeckTiles
 import com.deckhand.app.core.ObsConnection
 import com.deckhand.app.core.ObsStudio
+import com.deckhand.app.core.TileTone
 
 /** Everything about OBS: opening it, streaming, recording, scenes, audio and closing it safely. */
 class MainActivity : TileActivity(R.layout.activity_obs, NavTab.DECK) {
@@ -70,11 +72,11 @@ class MainActivity : TileActivity(R.layout.activity_obs, NavTab.DECK) {
         }
 
         when {
-            failure != null -> showChip(R.string.chip_offline, R.color.danger)
+            failure != null -> showChip(R.string.chip_offline, R.color.off)
             deck == null -> showChip(null)
             deck.connection == ObsConnection.CONNECTED -> showChip(R.string.chip_connected)
-            deck.connection == ObsConnection.NOT_RUNNING -> showChip(R.string.chip_closed, R.color.text_secondary)
-            else -> showChip(R.string.chip_setup, R.color.warning_stroke)
+            deck.connection == ObsConnection.NOT_RUNNING -> showChip(R.string.chip_closed, R.color.off)
+            else -> showChip(R.string.chip_setup, R.color.warning)
         }
         when {
             obs.message != null -> showBanner(obs.message, obs.messageIsError)
@@ -136,13 +138,17 @@ class MainActivity : TileActivity(R.layout.activity_obs, NavTab.DECK) {
         val scene = tile.key.startsWith("scene:")
         val audio = tile.key.startsWith("input:")
         view.setBackgroundResource(TileLook.background(tile.tone))
+        val current = scene && tile.tone == TileTone.ACTIVE
+        val color = getColor(TileLook.accent(tile))
         view.findViewById<ImageView>(R.id.tile_icon).apply {
-            setImageResource(TileLook.icon(tile.icon))
-            visibility = if (scene) View.GONE else View.VISIBLE
+            setImageResource(if (current) R.drawable.ic_check else TileLook.icon(tile.icon))
+            imageTintList = ColorStateList.valueOf(color)
+            visibility = if (scene && !current) View.GONE else View.VISIBLE
         }
         view.findViewById<TextView>(R.id.tile_title).text = tile.title
         view.findViewById<TextView>(R.id.tile_status)?.apply {
             text = if (tile.busy) getString(R.string.tile_busy) else tile.status
+            setTextColor(color)
             // Rows only spell out what the color alone would not say.
             val needed = layout == R.layout.item_tile_big || audio || tile.busy
             visibility = if (needed) View.VISIBLE else View.GONE
@@ -158,7 +164,11 @@ class MainActivity : TileActivity(R.layout.activity_obs, NavTab.DECK) {
         val view = layoutInflater.inflate(R.layout.item_close_obs, content, false) as TextView
         view.setText(if (enabled) R.string.obs_close else R.string.obs_close_blocked)
         view.isEnabled = enabled
-        view.alpha = if (enabled) 1f else DISABLED_ALPHA
+        // Blocked means unavailable, so it is gray until it can really close something.
+        if (!enabled) {
+            view.setTextColor(getColor(R.color.off))
+            view.setBackgroundResource(R.drawable.bg_row)
+        }
         view.setOnClickListener { onTileTapped(DeckTiles.KEY_CLOSE_OBS) }
         return view
     }

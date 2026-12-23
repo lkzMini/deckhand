@@ -24,7 +24,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <InfoBar x:Name="ErrorBar" Severity="Error" IsClosable="True" Margin="28,12,28,0" />
+                <InfoBar x:Name="ErrorBar" Severity="Warning" IsClosable="True" Margin="28,12,28,0" />
                 <Frame x:Name="Pages" Grid.Row="1" />
             </Grid>
         </NavigationView>

@@ -45,7 +45,7 @@
                                 <TextBlock Text="{x:Bind Name}" FontWeight="SemiBold" />
                                 <TextBlock Text="{x:Bind Detail}" Style="{StaticResource Caption}" />
                             </StackPanel>
-                            <Button Grid.Column="2" x:Uid="Revoke" VerticalAlignment="Center" Tag="{x:Bind}" Click="OnRevoke" />
+                            <Button Grid.Column="2" x:Uid="Revoke" Style="{StaticResource DestructiveButton}" VerticalAlignment="Center" Tag="{x:Bind}" Click="OnRevoke" />
                         </Grid>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>

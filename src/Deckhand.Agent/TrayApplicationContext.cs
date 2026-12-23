@@ -29,12 +29,12 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _control = control;
         _icons = new()
         {
-            [CheckSeverity.Ok] = IconFactory.CreateTrayIcon(Color.FromArgb(62, 207, 142)),
-            [CheckSeverity.Info] = IconFactory.CreateTrayIcon(Color.FromArgb(62, 207, 142)),
-            [CheckSeverity.Warning] = IconFactory.CreateTrayIcon(Color.FromArgb(245, 185, 66)),
-            [CheckSeverity.Error] = IconFactory.CreateTrayIcon(Color.FromArgb(240, 86, 106)),
+            [CheckSeverity.Ok] = IconFactory.CreateTrayIcon(TrayColors.Ok, TrayMark.Check),
+            [CheckSeverity.Info] = IconFactory.CreateTrayIcon(TrayColors.Ok, TrayMark.Check),
+            [CheckSeverity.Warning] = IconFactory.CreateTrayIcon(TrayColors.Warning, TrayMark.Exclamation),
+            [CheckSeverity.Error] = IconFactory.CreateTrayIcon(TrayColors.Warning, TrayMark.Cross),
         };
-        _startingIcon = IconFactory.CreateTrayIcon(Color.FromArgb(102, 111, 128));
+        _startingIcon = IconFactory.CreateTrayIcon(TrayColors.Off, TrayMark.None);
 
         _menu = new ContextMenuStrip();
         _menu.Items.Add(new ToolStripMenuItem(Strings.Get("MenuOpen"), null, (_, _) => Open("status")));
@@ -196,7 +196,7 @@ internal static class IconFactory
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool DestroyIcon(IntPtr hIcon);
 
-    public static Icon CreateTrayIcon(Color state)
+    public static Icon CreateTrayIcon(Color state, TrayMark mark)
     {
         using var bitmap = new Bitmap(32, 32);
         using (var graphics = Graphics.FromImage(bitmap))
@@ -213,6 +213,22 @@ internal static class IconFactory
             using var dot = new SolidBrush(state);
             graphics.FillEllipse(ring, 14, 14, 18, 18);
             graphics.FillEllipse(dot, 16, 16, 14, 14);
+
+            using var pen = new Pen(Color.FromArgb(15, 17, 21), 2.5f);
+            switch (mark)
+            {
+                case TrayMark.Check:
+                    graphics.DrawLines(pen, [new Point(19, 23), new Point(22, 26), new Point(27, 20)]);
+                    break;
+                case TrayMark.Exclamation:
+                    graphics.DrawLine(pen, 23, 18, 23, 24);
+                    graphics.DrawLine(pen, 23, 26, 23, 28);
+                    break;
+                case TrayMark.Cross:
+                    graphics.DrawLine(pen, 20, 20, 26, 26);
+                    graphics.DrawLine(pen, 26, 20, 20, 26);
+                    break;
+            }
         }
 
         var handle = bitmap.GetHicon();
@@ -226,4 +242,20 @@ internal static class IconFactory
             DestroyIcon(handle);
         }
     }
+}
+
+/// <summary>The same meanings as the window: green OK, amber needs attention, gray not ready.</summary>
+internal static class TrayColors
+{
+    public static readonly Color Ok = Color.FromArgb(62, 207, 142);
+    public static readonly Color Warning = Color.FromArgb(245, 185, 66);
+    public static readonly Color Off = Color.FromArgb(152, 161, 178);
+}
+
+internal enum TrayMark
+{
+    None,
+    Check,
+    Exclamation,
+    Cross,
 }

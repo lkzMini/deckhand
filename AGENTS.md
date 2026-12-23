@@ -208,6 +208,10 @@ Milestones are done; the current work turns Deckhand into a finished product. Se
 
 No UI text is hardcoded: PC window `Strings/en-US/Resources.resw`, tray `Strings.resx`, Android screens `res/values/strings.xml`, Android core logic `src/main/resources/com/deckhand/app/strings.properties` through `Texts.get`.
 
+## Colors
+
+Meanings are defined once per app (Android `res/values/colors.xml`, window `App.xaml`, tray `TrayColors`): red only for live, recording and destructive actions; amber for paused, muted and warnings (including failures); green for connected or on; gray for off or unavailable; blue accent for selection and primary actions. Every state also has a label, icon or shape.
+
 ## Repository layout
 
 ```

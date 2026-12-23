@@ -15,7 +15,7 @@
 
     <Button
         android:id="@+id/cancel_power_button"
-        style="@style/DeckhandButton.Danger"
+        style="@style/DeckhandButton.Primary"
         android:layout_width="match_parent"
         android:layout_marginTop="8dp"
         android:text="@string/pc_cancel_power"
@@ -52,14 +52,18 @@
             style="@style/DeckhandRow"
             android:layout_marginBottom="14dp"
             android:drawableStart="@drawable/ic_restart"
-            android:text="@string/pc_restart" />
+            android:text="@string/pc_restart"
+            android:drawableTint="@color/live"
+            android:textColor="@color/live" />
 
         <TextView
             android:id="@+id/shut_down"
             style="@style/DeckhandRow"
             android:layout_marginBottom="14dp"
             android:drawableStart="@drawable/ic_power"
-            android:text="@string/pc_shut_down" />
+            android:text="@string/pc_shut_down"
+            android:drawableTint="@color/live"
+            android:textColor="@color/live" />
 
         </LinearLayout>
     </ScrollView>

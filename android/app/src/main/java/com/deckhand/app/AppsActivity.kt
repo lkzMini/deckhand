@@ -78,7 +78,7 @@ class AppsActivity : ScreenActivity(R.layout.activity_apps, NavTab.APPS), Contro
         showBanner(snapshot.statusMessage, snapshot.statusIsError)
         when (snapshot.loadState) {
             AppListLoadState.LOADED -> showChip(R.string.chip_connected)
-            AppListLoadState.FAILED -> showChip(R.string.chip_offline, R.color.danger)
+            AppListLoadState.FAILED -> showChip(R.string.chip_offline, R.color.off)
             else -> showChip(null)
         }
 
@@ -115,6 +115,7 @@ class AppsActivity : ScreenActivity(R.layout.activity_apps, NavTab.APPS), Contro
         dialog.findViewById<TextView>(R.id.sheet_status).apply {
             visibility = if (app.launchOnly) View.GONE else View.VISIBLE
             setText(if (app.running) R.string.app_running else R.string.app_not_running)
+            setTextColor(getColor(if (app.running) R.color.ok else R.color.off))
         }
 
         fun bind(id: Int, action: AppAction, visible: Boolean) {

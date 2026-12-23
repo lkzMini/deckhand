@@ -1,24 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Surfaces and text -->
     <color name="background">#0F1115</color>
     <color name="surface">#181B21</color>
     <color name="surface_variant">#222732</color>
     <color name="stroke">#2D333F</color>
-    <color name="accent">#5B8CFF</color>
-    <color name="accent_stroke">#5B8CFF</color>
-    <color name="danger">#F0566A</color>
-    <color name="danger_stroke">#F0566A</color>
-    <color name="warning">#5A4417</color>
-    <color name="warning_stroke">#F5B942</color>
-    <color name="button_disabled_bg">#222732</color>
     <color name="text_primary">#ECEEF3</color>
     <color name="text_secondary">#98A1B2</color>
     <color name="text_disabled">#646C7C</color>
-    <color name="text_on_accent">#FFFFFF</color>
-    <color name="error">#FF9AA6</color>
-    <color name="error_bg">#3A1D24</color>
-    <color name="notice_bg">#1B2540</color>
     <color name="ripple">#40FFFFFF</color>
+
+    <!-- Meaning. Color is never the only sign: each state also has a label or an icon. -->
+    <!-- Selection and primary actions. The fill is darker so white text stays readable. -->
+    <color name="accent">#5B8CFF</color>
+    <color name="accent_fill">#3565D0</color>
+    <color name="accent_container">#1B2540</color>
+    <!-- Live, recording and destructive actions only. -->
+    <color name="live">#FF6B7D</color>
+    <color name="live_fill">#A8243B</color>
+    <!-- Paused, muted and warnings, including failures to reach something. -->
+    <color name="warning">#F5B942</color>
+    <color name="warning_fill">#46360F</color>
+    <!-- Connected, running or on. -->
     <color name="ok">#3ECF8E</color>
-    <color name="selected_bg">#1B2540</color>
+    <!-- Off, closed or unavailable. -->
+    <color name="off">#98A1B2</color>
+
+    <color name="text_on_fill">#FFFFFF</color>
 </resources>

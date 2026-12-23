@@ -1,6 +1,7 @@
 package com.deckhand.app
 
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.View
 import android.widget.SeekBar
@@ -70,11 +71,13 @@ class PcActivity : PcScreen(R.layout.activity_pc) {
         findViewById<TextView>(R.id.mute_sound).apply {
             setText(if (muted) R.string.pc_unmute_sound else R.string.pc_mute_sound)
             setBackgroundResource(if (muted) R.drawable.bg_tile_warning else R.drawable.bg_row)
+            setStartIcon(if (muted) R.drawable.ic_volume_off else R.drawable.ic_volume, muted)
         }
         val micMuted = state.microphoneMuted == true
         findViewById<TextView>(R.id.mute_mic).apply {
             setText(if (micMuted) R.string.pc_unmute_mic else R.string.pc_mute_mic)
             setBackgroundResource(if (micMuted) R.drawable.bg_tile_warning else R.drawable.bg_row)
+            setStartIcon(if (micMuted) R.drawable.ic_mic_off else R.drawable.ic_mic, micMuted)
         }
 
         volumePanel.visibility = if (state.output == null) View.GONE else View.VISIBLE
@@ -84,6 +87,12 @@ class PcActivity : PcScreen(R.layout.activity_pc) {
             volumeBar.progress = state.output.percent
             volumeText.text = getString(R.string.pc_volume, state.output.percent)
         }
+    }
+
+    private fun TextView.setStartIcon(icon: Int, muted: Boolean) {
+        setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0)
+        compoundDrawableTintList =
+            ColorStateList.valueOf(getColor(if (muted) R.color.warning else R.color.text_primary))
     }
 
     private fun sendVolume(percent: Int) = pc.command(KEY_VOLUME, "/api/audio/volume", PcCodec.volumeBody(percent))

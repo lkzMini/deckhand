@@ -17,10 +17,22 @@
             <SolidColorBrush x:Key="CardBrush" Color="#222732" />
             <SolidColorBrush x:Key="LineBrush" Color="#2D333F" />
             <SolidColorBrush x:Key="MutedBrush" Color="#98A1B2" />
+
+            <!-- Meaning, as in the Android app. Color is never the only sign. -->
+            <!-- Connected or OK. -->
             <SolidColorBrush x:Key="OkBrush" Color="#3ECF8E" />
+            <!-- Warnings, including things that failed and need attention. -->
             <SolidColorBrush x:Key="WarningBrush" Color="#F5B942" />
-            <SolidColorBrush x:Key="DangerBrush" Color="#F0566A" />
+            <!-- Off or unavailable. -->
+            <SolidColorBrush x:Key="OffBrush" Color="#98A1B2" />
+            <!-- Destructive actions (and, on the phone, live and recording). -->
+            <SolidColorBrush x:Key="DestructiveBrush" Color="#FF6B7D" />
+            <!-- Selection and primary actions. -->
             <SolidColorBrush x:Key="AccentBrush" Color="#5B8CFF" />
+
+            <Style x:Key="DestructiveButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="Foreground" Value="{StaticResource DestructiveBrush}" />
+            </Style>
 
             <Style x:Key="Card" TargetType="Grid">
                 <Setter Property="Background" Value="{StaticResource CardBrush}" />

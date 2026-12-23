@@ -55,7 +55,7 @@
                         </StackPanel>
                         <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                             <Button x:Uid="Edit" Tag="{x:Bind}" Click="OnEdit" />
-                            <Button x:Uid="Remove" Tag="{x:Bind}" Click="OnRemove" />
+                            <Button x:Uid="Remove" Style="{StaticResource DestructiveButton}" Tag="{x:Bind}" Click="OnRemove" />
                         </StackPanel>
                     </Grid>
                 </DataTemplate>

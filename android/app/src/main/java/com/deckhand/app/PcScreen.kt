@@ -45,13 +45,13 @@ abstract class PcScreen(layoutResource: Int, subTitle: Int? = null) :
         cancelPowerButton.isEnabled = PcTiles.KEY_CANCEL_POWER !in pc.busyKeys
         renderState(state)
         when {
-            failure != null -> showChip(R.string.chip_offline, R.color.danger)
+            failure != null -> showChip(R.string.chip_offline, R.color.off)
             state != null -> showChip(R.string.chip_connected)
             else -> showChip(null)
         }
         when {
             state == null -> showBanner(null, isError = false)
-            state.pendingPower != null && failure == null -> showBanner(PcTiles.notice(state), isError = false)
+            state.pendingPower != null && failure == null -> showBanner(PcTiles.notice(state), isError = true)
             pc.message != null -> showBanner(pc.message, pc.messageIsError)
             failure != null -> showBanner(failure.message, isError = true)
             else -> showBanner(PcTiles.notice(state), isError = true)

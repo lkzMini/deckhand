@@ -59,9 +59,14 @@ internal static class Ui
         DefaultButton = primary is null ? ContentDialogButton.Close : ContentDialogButton.Primary,
     };
 
-    public static async Task<bool> ConfirmAsync(string title, string message, string action) =>
-        await Dialog(title, new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap }, action).ShowAsync()
-            == ContentDialogResult.Primary;
+    /// <summary>Confirms a destructive action: red button, and Cancel is the default.</summary>
+    public static async Task<bool> ConfirmAsync(string title, string message, string action)
+    {
+        var dialog = Dialog(title, new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap }, action);
+        dialog.PrimaryButtonStyle = (Style)Application.Current.Resources["DestructiveButton"];
+        dialog.DefaultButton = ContentDialogButton.Close;
+        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+    }
 
     public static async Task<string?> PickFileAsync(params string[] extensions)
     {

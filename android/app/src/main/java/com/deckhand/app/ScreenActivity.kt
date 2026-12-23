@@ -167,7 +167,7 @@ abstract class ScreenActivity(
         if (message == null) return
         banner.text = message
         banner.setBackgroundResource(if (isError) R.drawable.bg_banner_error else R.drawable.bg_banner_info)
-        banner.setTextColor(getColor(if (isError) R.color.error else R.color.text_primary))
+        banner.setTextColor(getColor(if (isError) R.color.warning else R.color.text_primary))
     }
 
     protected fun requestConfirmation(key: String) {

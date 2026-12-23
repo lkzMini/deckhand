@@ -41,7 +41,7 @@ class MonitorAdapter(private val context: Context) : BaseAdapter() {
             when (card.level) {
                 AlertLevel.NORMAL -> R.drawable.bg_tile_normal
                 AlertLevel.WARNING -> R.drawable.bg_tile_warning
-                AlertLevel.CRITICAL -> R.drawable.bg_tile_live
+                AlertLevel.CRITICAL -> R.drawable.bg_card_critical
             },
         )
         view.alpha = if (stale) STALE_ALPHA else 1f
@@ -50,6 +50,9 @@ class MonitorAdapter(private val context: Context) : BaseAdapter() {
         holder.detail.text = card.detail
         holder.bar.visibility = if (card.percent == null) View.INVISIBLE else View.VISIBLE
         holder.bar.progress = card.percent ?: 0
+        holder.bar.progressTintList = ColorStateList.valueOf(
+            context.getColor(if (card.level == AlertLevel.NORMAL) R.color.off else R.color.warning),
+        )
         return view
     }
 
@@ -58,10 +61,6 @@ class MonitorAdapter(private val context: Context) : BaseAdapter() {
         val value: TextView = view.findViewById(R.id.metric_value)
         val detail: TextView = view.findViewById(R.id.metric_detail)
         val bar: ProgressBar = view.findViewById(R.id.metric_bar)
-
-        init {
-            bar.progressTintList = ColorStateList.valueOf(context.getColor(R.color.accent_stroke))
-        }
     }
 
     companion object {

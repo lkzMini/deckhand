@@ -55,9 +55,9 @@ public sealed partial class StatusPage : Page
         var (glyph, brush) = check.Severity switch
         {
             CheckSeverity.Ok => ("\uE73E", "OkBrush"),
-            CheckSeverity.Info => ("\uE946", "MutedBrush"),
+            CheckSeverity.Info => ("\uE946", "OffBrush"),
             CheckSeverity.Warning => ("\uE7BA", "WarningBrush"),
-            _ => ("\uEA39", "DangerBrush"),
+            _ => ("\uEA39", "WarningBrush"),
         };
         var key = $"Check_{check.Id}_{check.Code}";
         var rule = $"New-NetFirewallRule -DisplayName \"Deckhand Agent\" -Direction Inbound -Action Allow "

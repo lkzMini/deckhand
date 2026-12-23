@@ -76,7 +76,7 @@
             android:background="@drawable/bg_banner_error"
             android:lineSpacingMultiplier="1.15"
             android:padding="12dp"
-            android:textColor="@color/error"
+            android:textColor="@color/warning"
             android:textSize="14sp"
             android:visibility="gone" />
 

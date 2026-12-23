@@ -20,7 +20,7 @@
         android:layout_height="8dp"
         android:layout_marginTop="4dp"
         android:indeterminate="true"
-        android:indeterminateTint="@color/accent_stroke"
+        android:indeterminateTint="@color/accent"
         android:visibility="invisible" />
 
     <FrameLayout

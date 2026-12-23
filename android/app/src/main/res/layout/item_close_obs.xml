@@ -10,5 +10,5 @@
     android:fontFamily="sans-serif-medium"
     android:foreground="@drawable/bg_tile_selector"
     android:gravity="center"
-    android:textColor="@color/danger"
+    android:textColor="@color/live"
     android:textSize="@dimen/body_size" />
