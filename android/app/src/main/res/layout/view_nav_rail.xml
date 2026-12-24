@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="@dimen/rail_width"
+    android:layout_height="match_parent"
+    android:layout_marginEnd="@dimen/screen_padding"
+    android:gravity="center_vertical"
+    android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/nav_deck"
+        style="@style/DeckhandRailItem"
+        android:drawableTop="@drawable/ic_obs"
+        android:text="@string/nav_deck" />
+
+    <TextView
+        android:id="@+id/nav_apps"
+        style="@style/DeckhandRailItem"
+        android:drawableTop="@drawable/ic_apps"
+        android:text="@string/nav_apps" />
+
+    <TextView
+        android:id="@+id/nav_pc"
+        style="@style/DeckhandRailItem"
+        android:drawableTop="@drawable/ic_pc"
+        android:text="@string/nav_pc" />
+
+    <TextView
+        android:id="@+id/nav_monitor"
+        style="@style/DeckhandRailItem"
+        android:drawableTop="@drawable/ic_monitor"
+        android:text="@string/nav_monitor" />
+</LinearLayout>

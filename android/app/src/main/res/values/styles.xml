@@ -68,6 +68,25 @@
         <item name="android:textSize">@dimen/metric_detail_size</item>
     </style>
 
+    <!-- The same tabs stacked in the side rail of landscape screens. -->
+    <style name="DeckhandRailItem" parent="DeckhandNavItem">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">0</item>
+        <item name="android:layout_marginBottom">4dp</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:paddingTop">6dp</item>
+        <item name="android:paddingBottom">6dp</item>
+    </style>
+
+    <!-- A DeckhandRow in one of several columns. -->
+    <style name="DeckhandColumnRow" parent="DeckhandRow">
+        <item name="android:drawablePadding">8dp</item>
+        <item name="android:paddingStart">10dp</item>
+        <item name="android:paddingEnd">6dp</item>
+        <item name="android:textSize">@dimen/deck_item_text</item>
+    </style>
+
     <style name="DeckhandInput">
         <item name="android:background">@drawable/bg_input</item>
         <item name="android:textColor">@color/text_primary</item>

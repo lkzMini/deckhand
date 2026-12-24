@@ -43,3 +43,4 @@ four-tab Android app). Talk to the user in Spanish; no subagents; keep output sh
 - Known limit: a webcam source without a microphone may still be listed (hide it in the deck editor).
 - 0.1.1: layouts adapt to screen and text size (checked at three sizes on the MotoG3; not yet on the G52). Sensor service installed on the PC.
 - 0.1.2: "Keep screen on" option (Connection screen), on by default. Not yet checked on a device.
+- 0.1.3: landscape and tablet layouts, checked on an Android 15 emulator against a fake PC. Not yet checked on a device (Android 7.1 included).

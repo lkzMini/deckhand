@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:paddingLeft="@dimen/screen_padding"
+    android:paddingTop="2dp"
+    android:paddingRight="@dimen/screen_padding"
+    android:paddingBottom="2dp">
+
+    <include
+        android:id="@+id/nav_rail"
+        layout="@layout/view_nav_rail" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_toEndOf="@id/nav_rail"
+        android:orientation="vertical">
+
+        <include layout="@layout/view_header_compact" />
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="4dp"
+            android:layout_weight="1">
+
+            <GridView
+                android:id="@+id/apps_grid"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:columnWidth="76dp"
+                android:listSelector="@drawable/bg_tile_selector"
+                android:numColumns="auto_fit"
+                android:scrollbarStyle="outsideOverlay"
+                android:stretchMode="columnWidth"
+                android:verticalSpacing="6dp" />
+
+            <include layout="@layout/view_empty" />
+
+            <ProgressBar
+                android:id="@+id/loading_indicator"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="4dp"
+                android:indeterminate="true"
+                android:indeterminateTint="@color/accent"
+                android:visibility="invisible" />
+        </FrameLayout>
+
+    </LinearLayout>
+</RelativeLayout>

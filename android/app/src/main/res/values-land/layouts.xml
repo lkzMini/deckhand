@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="activity_obs" type="layout">@layout/activity_obs_rail</item>
+    <item name="activity_apps" type="layout">@layout/activity_apps_rail</item>
+    <item name="activity_pc" type="layout">@layout/activity_pc_rail</item>
+    <item name="activity_monitor" type="layout">@layout/activity_monitor_rail</item>
+</resources>

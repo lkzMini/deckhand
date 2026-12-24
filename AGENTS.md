@@ -217,6 +217,12 @@ Meanings are defined once per app (Android `res/values/colors.xml`, window `App.
 
 Never give a view that holds text a fixed height: use `wrap_content` with `minHeight`, so every screen size and font scale fits. Grid column widths grow with the font scale (`ScreenActivity.scaledWithText`), and cards in one grid keep the same number of lines.
 
+## Android orientations
+
+- Landscape (`values-land`) swaps the four tab layouts for `activity_*_rail`: side rail and one-line header with the status message. Portrait tablets (`values-sw600dp-port`) use `activity_{obs,pc}_wide`. Columns are shared in `view_{deck,pc}_columns.xml`.
+- Only a section scrolls, never the whole tab. Stream and record sit above their column's scroll view.
+- Rotation restores view state by id: never give the same id to views of different types in two layout variants (it crashes).
+
 ## Repository layout
 
 ```

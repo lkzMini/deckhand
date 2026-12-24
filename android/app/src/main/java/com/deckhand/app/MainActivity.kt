@@ -18,14 +18,22 @@ import com.deckhand.app.core.TileTone
 class MainActivity : TileActivity(R.layout.activity_obs, NavTab.DECK) {
     private lateinit var scroll: View
     private lateinit var content: LinearLayout
+    /** Their own columns in wide layouts; null when everything is one list. */
+    private var fixedOutput: LinearLayout? = null
+    private var scenesColumn: LinearLayout? = null
+    private var audioColumn: LinearLayout? = null
     private var shown: List<Any?> = emptyList()
 
     private val obs get() = deckhand.obs
     private val onChanged: () -> Unit = { render() }
 
     override fun onScreenCreated(savedInstanceState: Bundle?) {
-        scroll = findViewById(R.id.deck_scroll)
+        // Wide layouts have columns instead of one scrolling list, under an id of their own.
+        scroll = findViewById(R.id.deck_scroll) ?: findViewById(R.id.deck_columns)
         content = findViewById(R.id.deck_content)
+        fixedOutput = findViewById(R.id.deck_fixed)
+        scenesColumn = findViewById(R.id.deck_scenes)
+        audioColumn = findViewById(R.id.deck_audio)
     }
 
     override fun onScreenStarted() = obs.attach(onChanged)
@@ -97,40 +105,75 @@ class MainActivity : TileActivity(R.layout.activity_obs, NavTab.DECK) {
         if (state == shown) return
         shown = state
         content.removeAllViews()
+        fixedOutput?.removeAllViews()
+        scenesColumn?.removeAllViews()
+        audioColumn?.removeAllViews()
 
         val (scenes, rest) = tiles.partition { it.key.startsWith("scene:") }
         val (audio, output) = rest.partition { it.key.startsWith("input:") }
-        section(R.string.obs_section_output, output.isNotEmpty())
         val (big, small) = output.partition { it.key == DeckTiles.KEY_STREAM || it.key == DeckTiles.KEY_RECORD }
-        columns(big, R.layout.item_tile_big)
-        columns(small, R.layout.item_row)
-        section(R.string.obs_section_scenes, scenes.isNotEmpty())
-        columns(scenes, R.layout.item_row)
-        section(R.string.obs_section_audio, audio.isNotEmpty())
-        for (tile in audio) content.addView(tileView(tile, R.layout.item_row, content))
+        val scenesTarget = scenesColumn
+        val audioTarget = audioColumn
+        // Stream and record stay put; the rest of their column scrolls under them.
+        val top = fixedOutput ?: content
+        section(top, R.string.obs_section_output, output.isNotEmpty())
+        if (scenesTarget == null || audioTarget == null) {
+            columns(content, big, R.layout.item_tile_big, 2, stretchLast = true)
+            columns(content, small, R.layout.item_row, 2, stretchLast = true)
+            section(content, R.string.obs_section_scenes, scenes.isNotEmpty())
+            columns(content, scenes, R.layout.item_row, 2, stretchLast = true)
+            section(content, R.string.obs_section_audio, audio.isNotEmpty())
+            columns(content, audio, R.layout.item_row, 1)
+        } else {
+            columns(top, big, R.layout.item_tile_big, 1)
+            columns(content, small, R.layout.item_row, 1)
+            // Very large text needs the whole width of a column.
+            val largeText = resources.configuration.fontScale > LARGE_TEXT
+            val sceneColumns = if (largeText) 1 else resources.getInteger(R.integer.scene_columns)
+            val audioColumns = if (largeText) 1 else resources.getInteger(R.integer.audio_columns)
+            section(scenesTarget, R.string.obs_section_scenes, scenes.isNotEmpty())
+            columns(scenesTarget, scenes, R.layout.item_scene, sceneColumns)
+            section(audioTarget, R.string.obs_section_audio, audio.isNotEmpty())
+            columns(audioTarget, audio, R.layout.item_audio, audioColumns)
+        }
         content.addView(closeButton(canClose))
     }
 
-    private fun section(title: Int, visible: Boolean) {
+    private fun section(target: LinearLayout, title: Int, visible: Boolean) {
         if (!visible) return
-        val view = layoutInflater.inflate(R.layout.item_section, content, false) as TextView
+        val view = layoutInflater.inflate(R.layout.item_section, target, false) as TextView
         view.setText(title)
-        content.addView(view)
+        // The first title of a column sits right under the header.
+        if (target.childCount == 0) (view.layoutParams as LinearLayout.LayoutParams).topMargin = 0
+        target.addView(view)
     }
 
-    private fun columns(tiles: List<DeckTile>, layout: Int) {
-        for (pair in tiles.chunked(2)) {
+    private fun columns(
+        target: LinearLayout,
+        tiles: List<DeckTile>,
+        layout: Int,
+        count: Int,
+        stretchLast: Boolean = false,
+    ) {
+        val gap = resources.getDimensionPixelSize(R.dimen.tile_spacing)
+        for (group in tiles.chunked(count)) {
             val row = LinearLayout(this)
-            pair.forEachIndexed { index, tile ->
+            row.isBaselineAligned = false
+            group.forEachIndexed { index, tile ->
                 val view = tileView(tile, layout, row)
                 val params = view.layoutParams as LinearLayout.LayoutParams
                 params.width = 0
                 params.height = LinearLayout.LayoutParams.MATCH_PARENT
                 params.weight = 1f
-                if (index == 0 && pair.size > 1) params.marginEnd = resources.getDimensionPixelSize(R.dimen.tile_spacing)
+                if (index < group.size - 1) params.marginEnd = gap
                 row.addView(view)
             }
-            content.addView(row, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            val missing = count - group.size
+            if (missing > 0 && !stretchLast) {
+                (row.getChildAt(row.childCount - 1).layoutParams as LinearLayout.LayoutParams).marginEnd = gap
+                row.addView(View(this), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, missing.toFloat()))
+            }
+            target.addView(row, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
     }
 
@@ -195,6 +238,7 @@ class MainActivity : TileActivity(R.layout.activity_obs, NavTab.DECK) {
 
     companion object {
         private const val KEY_LAUNCH = "launch"
+        private const val LARGE_TEXT = 1.3f
         private const val DISABLED_ALPHA = 0.55f
     }
 }

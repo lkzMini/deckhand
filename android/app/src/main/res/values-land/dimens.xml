@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="screen_padding">8dp</dimen>
+    <dimen name="title_size">18sp</dimen>
+    <dimen name="tile_spacing">6dp</dimen>
+    <dimen name="tile_column_width">128dp</dimen>
+    <dimen name="form_padding">48dp</dimen>
+    <dimen name="app_name_size">16sp</dimen>
+</resources>

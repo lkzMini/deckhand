@@ -15,4 +15,12 @@
     <dimen name="metric_detail_size">14sp</dimen>
     <dimen name="form_padding">120dp</dimen>
     <integer name="card_columns">2</integer>
+    <dimen name="rail_width">96dp</dimen>
+    <dimen name="deck_output_width">200dp</dimen>
+    <dimen name="metric_row_height">88dp</dimen>
+    <integer name="scene_columns">2</integer>
+    <integer name="audio_columns">1</integer>
+    <dimen name="deck_item_text">17sp</dimen>
+    <dimen name="deck_item_spacing">10dp</dimen>
+    <dimen name="metric_line_size">14sp</dimen>
 </resources>

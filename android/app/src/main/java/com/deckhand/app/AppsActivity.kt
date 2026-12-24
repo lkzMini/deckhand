@@ -24,7 +24,8 @@ class AppsActivity : ScreenActivity(R.layout.activity_apps, NavTab.APPS), Contro
     private lateinit var adapter: AppsAdapter
     private lateinit var loadingIndicator: View
     private lateinit var appsGrid: GridView
-    private lateinit var hint: View
+    /** Landscape layouts have no room for the hint. */
+    private var hint: View? = null
     private lateinit var refreshButton: View
     private var sheet: Dialog? = null
 
@@ -85,7 +86,7 @@ class AppsActivity : ScreenActivity(R.layout.activity_apps, NavTab.APPS), Contro
 
         val empty = apps.isEmpty()
         appsGrid.visibility = if (empty) View.GONE else View.VISIBLE
-        hint.visibility = if (empty) View.GONE else View.VISIBLE
+        hint?.visibility = if (empty) View.GONE else View.VISIBLE
         val refresh = R.string.action_refresh to { controller.refreshApps() }
         when {
             !empty -> hideEmpty()

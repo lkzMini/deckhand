@@ -20,7 +20,7 @@ class PcActivity : PcScreen(R.layout.activity_pc) {
 
     override fun onScreenCreated(savedInstanceState: Bundle?) {
         super.onScreenCreated(savedInstanceState)
-        content = findViewById(R.id.pc_content)
+        content = findViewById(R.id.pc_content) ?: findViewById(R.id.pc_columns)
         volumePanel = findViewById(R.id.volume_panel)
         volumeText = findViewById(R.id.volume_text)
         volumeBar = findViewById(R.id.volume_bar)

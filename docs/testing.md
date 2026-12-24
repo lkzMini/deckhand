@@ -119,6 +119,13 @@ Run this after installing the APK on the device (use `adb -s <serial>`). **Real 
 2. Press the power button: the phone locks normally, and no requests reach the PC while the screen is off.
 3. Leave the app, or turn the option off: the screen times out as usual. Reopen the app: the choice is remembered.
 
+### Rotation checklist
+
+1. On each tab rotate both ways several times: the app does not close and the selected tab stays.
+2. Rotate with a confirmation dialog open: it is still there, and nothing was sent to the PC.
+3. Tap a scene, then rotate: the command is sent once.
+4. In landscape, no tab scrolls as a whole; extra tiles scroll inside their own column.
+
 ### OBS deck verification checklist
 
 Do this with OBS only, and never start a real stream just to test.

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="activity_obs" type="layout">@layout/activity_obs_wide</item>
+    <item name="activity_pc" type="layout">@layout/activity_pc_wide</item>
+</resources>

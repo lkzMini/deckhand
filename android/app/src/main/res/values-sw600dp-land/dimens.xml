@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="screen_padding">16dp</dimen>
+    <dimen name="title_size">24sp</dimen>
+    <dimen name="tile_spacing">10dp</dimen>
+    <dimen name="tile_column_width">200dp</dimen>
+    <dimen name="rail_width">96dp</dimen>
+    <dimen name="deck_output_width">220dp</dimen>
+    <dimen name="metric_row_height">88dp</dimen>
+    <integer name="scene_columns">3</integer>
+    <integer name="audio_columns">2</integer>
+    <dimen name="deck_item_text">17sp</dimen>
+    <dimen name="deck_item_spacing">10dp</dimen>
+    <dimen name="metric_line_size">14sp</dimen>
+</resources>

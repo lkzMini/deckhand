@@ -170,6 +170,15 @@ abstract class ScreenActivity(
         banner.visibility = if (message == null) View.GONE else View.VISIBLE
         if (message == null) return
         banner.text = message
+        // The one-line header of landscape screens can cut a long message; a tap shows all of it.
+        banner.setOnClickListener {
+            val layout = banner.layout ?: return@setOnClickListener
+            if (layout.getEllipsisCount(layout.lineCount - 1) == 0) return@setOnClickListener
+            AlertDialog.Builder(this, R.style.Theme_Deckhand_Dialog)
+                .setMessage(banner.text)
+                .setPositiveButton(R.string.action_done, null)
+                .show()
+        }
         banner.setBackgroundResource(if (isError) R.drawable.bg_banner_error else R.drawable.bg_banner_info)
         banner.setTextColor(getColor(if (isError) R.color.warning else R.color.text_primary))
     }
