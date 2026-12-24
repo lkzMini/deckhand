@@ -27,6 +27,7 @@
     <string name="main_empty_loaded">On your PC, open Deckhand, go to Apps and pick what to show here.</string>
     <string name="action_refresh">Refresh</string>
     <string name="action_connection">Connection</string>
+    <string name="keep_screen_on">Keep screen on</string>
     <string name="action_retry">Try again</string>
     <string name="action_launch_obs">Launch OBS</string>
     <string name="action_repair">Pair again</string>

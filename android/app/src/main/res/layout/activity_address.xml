@@ -16,6 +16,16 @@
         android:paddingRight="@dimen/form_padding"
         android:paddingBottom="24dp">
 
+        <Switch
+            android:id="@+id/keep_screen_on"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="20dp"
+            android:minHeight="48dp"
+            android:text="@string/keep_screen_on"
+            android:textColor="@color/text_primary"
+            android:textSize="@dimen/body_size" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.Switch
 import android.widget.TextView
 import com.deckhand.app.core.AddressValidation
 import com.deckhand.app.core.ServerAddressParser
@@ -34,6 +35,15 @@ class AddressActivity : Activity() {
         errorText = findViewById(R.id.address_error)
         val saveButton: Button = findViewById(R.id.save_button)
         val cancelButton: Button = findViewById(R.id.cancel_button)
+
+        val keepScreenOn = (application as DeckhandApplication).keepScreenOn
+        findViewById<Switch>(R.id.keep_screen_on).apply {
+            isChecked = keepScreenOn.enabled
+            setOnCheckedChangeListener { _, checked ->
+                keepScreenOn.enabled = checked
+                keepScreenOn.apply(this@AddressActivity)
+            }
+        }
 
         if (savedInstanceState == null) {
             hostInput.setText(session.address.host)

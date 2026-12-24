@@ -13,6 +13,7 @@ import com.deckhand.app.core.WingetPhase
 import com.deckhand.app.core.WingetState
 import com.deckhand.app.platform.DeckhandController
 import com.deckhand.app.platform.IconCache
+import com.deckhand.app.platform.KeepScreenOn
 import com.deckhand.app.platform.KeystoreTokenCipher
 import com.deckhand.app.platform.LiveFeature
 import com.deckhand.app.platform.SharedPreferencesStore
@@ -24,6 +25,9 @@ class DeckhandApplication : Application() {
         private set
 
     lateinit var icons: IconCache
+        private set
+
+    lateinit var keepScreenOn: KeepScreenOn
         private set
 
     lateinit var obs: LiveFeature<ObsDeck>
@@ -40,6 +44,7 @@ class DeckhandApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        keepScreenOn = KeepScreenOn(this)
         val sessionStore = SessionStore(
             storage = SharedPreferencesStore(this),
             tokenCipher = KeystoreTokenCipher(),

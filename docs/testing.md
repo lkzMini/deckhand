@@ -113,6 +113,12 @@ Run this after installing the APK on the device (use `adb -s <serial>`). **Real 
 6. Use **Connection** to change e.g. between the PC's LAN IP and hostname (same certificate): the list still loads and no re-pairing is needed. Point it at an unreachable address/port and confirm clear errors; then restore the correct address. Revoke the device on the **Devices** page, tap **Refresh**, and confirm the app reports the token is revoked and asks you to pair again with **Pair again** on the Connection screen.
 7. Confirm the app does not poll in the background: leave it on another screen or press Home, watch PC/server activity (or Wi-Fi/data usage), and verify no repeated requests until you return/refresh. Check that the token never appears in logcat (`adb -s <serial> logcat`) or in saved app data in plaintext.
 
+### Keep screen on checklist
+
+1. With **Keep screen on** on, wait longer than the phone's screen timeout on each tab, also with the agent stopped: the screen stays on.
+2. Press the power button: the phone locks normally, and no requests reach the PC while the screen is off.
+3. Leave the app, or turn the option off: the screen times out as usual. Reopen the app: the choice is remembered.
+
 ### OBS deck verification checklist
 
 Do this with OBS only, and never start a real stream just to test.
