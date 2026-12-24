@@ -86,3 +86,7 @@ Colors always mean the same: red is live, recording or destructive; amber is pau
 | `android/` | Android app (Kotlin, XML views, no extra libraries) |
 | `tests/` | .NET tests; none of them touch real apps |
 | `scripts/` | API test script and sensor service installer |
+
+## License
+
+Deckhand is licensed under the [MIT License](LICENSE).
